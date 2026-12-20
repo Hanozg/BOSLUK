@@ -1,0 +1,146 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root,
+[data-theme="Gece Moru"] {
+  --bg-canvas: #13141f;
+  --bg-surface: #1c1e2e;
+  --bg-subtle: #25283d;
+  --bg-input: #171927;
+  --border-hairline: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(192, 132, 252, 0.42);
+  --text-primary: #f4f5fa;
+  --text-secondary: #c4c8df;
+  --text-muted: #9399b8;
+  --accent: #c084fc;
+  --accent-hover: #d8b4fe;
+  --accent-soft: rgba(192, 132, 252, 0.14);
+  --accent-contrast: #140821;
+  --secondary-accent: #e879f9;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --card-shadow: 0 20px 44px -22px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+
+[data-theme="Orijinal Krem"] {
+  --bg-canvas: #faf7f2;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f2ece3;
+  --bg-input: #ffffff;
+  --border-hairline: rgba(62, 39, 35, 0.12);
+  --border-strong: rgba(109, 76, 65, 0.42);
+  --text-primary: #271815;
+  --text-secondary: #4e362f;
+  --text-muted: #765c53;
+  --accent: #6d4c41;
+  --accent-hover: #563a31;
+  --accent-soft: rgba(109, 76, 65, 0.1);
+  --accent-contrast: #ffffff;
+  --secondary-accent: #8d6e63;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #b91c1c;
+  --card-shadow: 0 18px 36px -22px rgba(45, 24, 18, 0.22);
+  color-scheme: light;
+}
+
+[data-theme="Siber Mavi"] {
+  --bg-canvas: #0b1120;
+  --bg-surface: #141e33;
+  --bg-subtle: #1d2b45;
+  --bg-input: #0f172a;
+  --border-hairline: rgba(226, 232, 240, 0.11);
+  --border-strong: rgba(56, 189, 248, 0.45);
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --accent: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --accent-contrast: #062133;
+  --secondary-accent: #818cf8;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #fb7185;
+  --card-shadow: 0 20px 44px -22px rgba(2, 6, 23, 0.72);
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+    text-wrap: balance;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* 3D Perspective Card Flip */
+.flip-scene {
+  perspective: 1400px;
+}
+
+.flip-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.flip-card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-face-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-card-inner {
+    transition: none;
+  }
+}
+
+/* Custom subtle scrollbars inside card back */
+.bosluk-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.bosluk-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.bosluk-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-hairline);
+  border-radius: 999px;
+}

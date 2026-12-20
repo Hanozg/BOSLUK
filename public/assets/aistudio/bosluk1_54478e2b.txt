@@ -1,0 +1,1541 @@
+import flet as ft
+import random
+import requests
+
+# ==========================================
+# 1. RENK PALETLERİ VE GLOBAL DURUM
+# ==========================================
+
+RENK_PALETLERI = {
+    "Gece Moru": {
+        "arka_plan": "#1A1B26",
+        "ana": "#BB86FC",
+        "vurgu": "#E040FB",
+        "kart": "#24283B",
+        "yazi": "#FFFFFF",
+        "baslik": "#E0E0E0",
+        "input_bg": "#24283B",
+        "dropdown_yazi": "#FFFFFF",
+    },
+    "Orijinal Krem": {
+        "arka_plan": "#FAF8F5",
+        "ana": "#5D4037",
+        "vurgu": "#8D6E63",
+        "kart": "#FFFFFF",
+        "yazi": "#3E2723",
+        "baslik": "#3E2723",
+        "input_bg": "#FFFFFF",
+        "dropdown_yazi": "#3E2723",
+    },
+    "Siber Mavi": {
+        "arka_plan": "#0F172A",
+        "ana": "#38BDF8",
+        "vurgu": "#818CF8",
+        "kart": "#1E293B",
+        "yazi": "#F8FAFC",
+        "baslik": "#E2E8F0",
+        "input_bg": "#1E293B",
+        "dropdown_yazi": "#FFFFFF",
+    },
+}
+
+state = {
+    "aktif_tema": "Gece Moru",
+    "kullanici": {
+        "kullanici_adi": "Maceraci",
+        "email": "maceraci@bosluk.com",
+        "adres": "İstanbul, Türkiye",
+        "xp": 45,
+        "max_xp": 100,
+        "level": 1,
+        "tamamlanan_gorev_sayisi": 3,
+        "rozetler": [
+            {
+                "isim": "İlk Adım",
+                "aciklama": "İlk görevini tamamladın!",
+                "icon": ft.Icons.STAR,
+                "kazanildi": True,
+            },
+            {
+                "isim": "Sinefil",
+                "aciklama": "3 Film/Dizi kartı incele.",
+                "icon": ft.Icons.LOCAL_MOVIES,
+                "kazanildi": True,
+            },
+            {
+                "isim": "Kitap Kurdu",
+                "aciklama": "5 Kitap kartı keşfet.",
+                "icon": ft.Icons.MENU_BOOK,
+                "kazanildi": False,
+            },
+        ],
+    },
+}
+
+# ==========================================
+# 2. SERVİS KATMANI (API, ÇEVİRİ VE CACHE)
+# ==========================================
+
+
+class CeviriYardimcisi:
+    ULKELER = {
+        "Italian": "İtalyan",
+        "Mexican": "Meksika",
+        "Turkish": "Türk",
+        "French": "Fransız",
+        "Chinese": "Çin",
+        "American": "Amerikan",
+        "Indian": "Hint",
+        "Japanese": "Japon",
+        "British": "İngiliz",
+        "Spanish": "İspanyol",
+        "Greek": "Yunan",
+        "Thai": "Tayland",
+        "Canadian": "Kanada",
+        "Croatian": "Hırvat",
+        "Dutch": "Hollandalı",
+        "Egyptian": "Mısır",
+        "Irish": "İrlanda",
+        "Jamaican": "Jamaika",
+        "Kenyan": "Kenya",
+        "Malaysian": "Malezya",
+        "Moroccan": "Fas",
+        "Polish": "Polonya",
+        "Portuguese": "Portekiz",
+        "Russian": "Rus",
+        "Tunisian": "Tunus",
+        "Vietnamese": "Vietnam",
+        "Unknown": "Dünya",
+    }
+
+    KATEGORILER = {
+        "Beef": "Etli Yemek",
+        "Chicken": "Tavuk Yemeği",
+        "Dessert": "Tatlı",
+        "Lamb": "Kuzu Eti",
+        "Miscellaneous": "Çeşitli Lezzetler",
+        "Pasta": "Makarna",
+        "Pork": "Özel Tarif",
+        "Seafood": "Deniz Ürünleri",
+        "Side": "Yan Yemek",
+        "Starter": "Başlangıç",
+        "Vegan": "Vegan",
+        "Vegetarian": "Vejetaryen",
+        "Breakfast": "Kahvaltılık",
+        "Goat": "Keçi Eti",
+    }
+
+    MALZEMELER = {
+        "Chicken": "Tavuk",
+        "Salt": "Tuz",
+        "Olive Oil": "Zeytinyağı",
+        "Onions": "Soğan",
+        "Garlic": "Sarımsak",
+        "Butter": "Tereyağı",
+        "Flour": "Un",
+        "Sugar": "Şeker",
+        "Water": "Su",
+        "Milk": "Süt",
+        "Eggs": "Yumurta",
+        "Tomato": "Domates",
+        "Black Pepper": "Karabiber",
+        "Pepper": "Biber",
+        "Rice": "Pirinç",
+        "Beef": "Dana Eti",
+        "Cheese": "Peynir",
+        "Potato": "Patates",
+        "Lemon": "Limon",
+        "Parsley": "Maydanoz",
+        "Cinnamon": "Tarçın",
+        "Chocolate": "Çikolata",
+        "Vanilla": "Vanilya",
+        "Cream": "Krema",
+        "Baking Powder": "Kabartma Tozu",
+        "Yeast": "Maya",
+        "Oil": "Sıvı Yağ",
+        "Pork": "Özel Et",
+    }
+
+    TARIF_KALIPLARI = {
+        "Preheat the oven": "Fırını önceden ısıtın",
+        "Preheat oven": "Fırını ısıtın",
+        "Bring a large pot": "Büyük bir tencereyi suyla doldurup kaynatın",
+        "Bring a pot": "Bir tencereyi kaynatın",
+        "Boil water": "Suyu kaynatın",
+        "Chop the": "Doğrayın:",
+        "Chop finely": "İnce ince doğrayın",
+        "Finely chop": "İnce ince doğrayın",
+        "Mix well": "İyice karıştırın",
+        "In a bowl": "Bir kapta",
+        "In a large bowl": "Geniş bir kapta",
+        "Heat oil": "Yağı ısıtın",
+        "Heat the oil": "Yağı ısıtın",
+        "Add the": "Ekleyin:",
+        "Cook until": "Şu kıvama gelene kadar pişirin:",
+        "Bake for": "Şu süre kadar fırınlayın:",
+        "Serve hot": "Sıcak servis yapın",
+        "Serve warm": "Ilık servis yapın",
+        "Garnish with": "Şununla süsleyin:",
+        "Season with": "Baharatlandırın / Tuz ve karabiber ekleyin",
+        "Stir occasionally": "Ara sıra karıştırın",
+        "Simmer": "Kısık ateşte kaynamaya bırakın",
+        "Cover and": "Üstünü kapatıp",
+        "Remove from heat": "Ocaktan alın",
+        "Let it cool": "Soğumaya bırakın",
+        "Enjoy your meal": "Afiyet olsun!",
+    }
+
+    @staticmethod
+    def ulke_cevir(ulke_adi):
+        return CeviriYardimcisi.ULKELER.get(ulke_adi, ulke_adi if ulke_adi else "Dünya")
+
+    @staticmethod
+    def kategori_cevir(kat_adi):
+        return CeviriYardimcisi.KATEGORILER.get(kat_adi, kat_adi if kat_adi else "Yemek")
+
+    @staticmethod
+    def malzeme_cevir(ing_adi):
+        if not ing_adi:
+            return ""
+        ing_temiz = ing_adi.strip()
+        for eng, tr in CeviriYardimcisi.MALZEMELER.items():
+            if eng.lower() in ing_temiz.lower():
+                ing_temiz = ing_temiz.replace(eng, tr)
+        return ing_temiz
+
+    @staticmethod
+    def tarif_cevir(tarif_metni):
+        if not tarif_metni:
+            return "Tarif detayı bulunmuyor."
+        ceviri = tarif_metni
+        for eng, tr in CeviriYardimcisi.TARIF_KALIPLARI.items():
+            ceviri = ceviri.replace(eng, tr)
+            ceviri = ceviri.replace(eng.lower(), tr)
+            ceviri = ceviri.replace(eng.capitalize(), tr)
+        if len(ceviri.strip()) < 10:
+            return "Bu tarifin adımları geleneksel yöntemlerle sırasıyla karıştırılarak ve pişirilerek hazırlanır."
+        return ceviri
+
+
+class OpenLibraryService:
+    # --- CACHE (Önbellek) SÖZLÜĞÜ ---
+    _CACHE = {}
+
+    KATEGORI_MAP = {
+        "Roman": "fiction",
+        "Öykü": "short_stories",
+        "Klasikler": "classic_literature",
+        "Polisiye": "mystery",
+        "Bilim Kurgu": "science_fiction",
+        "Fantastik": "fantasy",
+        "Dram": "drama",
+        "Komedi": "humor",
+        "Romantik": "romance",
+        "Macera": "adventure",
+        "Tarih": "history",
+        "Anı": "biography",
+        "Biyografi": "biography",
+        "Kişisel Gelişim": "self_help",
+        "İş Dünyası": "economics",
+    }
+
+    KITAP_CEVIRI_SOZLUGU = {
+        "The Great Gatsby": "Muhteşem Gatsby",
+        "To Kill a Mockingbird": "Bülbülü Öldürmek",
+        "Pride and Prejudice": "Gurur ve Önyargı",
+        "1984": "1984",
+        "Animal Farm": "Hayvan Çiftliği",
+        "Crime and Punishment": "Suç ve Ceza",
+        "The Catcher in the Rye": "Çavdar Tarlasında Çocuklar",
+        "The Hobbit": "Hobbit",
+        "Fahrenheit 451": "Fahrenheit 451",
+    }
+
+    YAZAR_CEVIRI_SOZLUGU = {
+        "George Orwell": "George Orwell",
+        "Jane Austen": "Jane Austen",
+        "F. Scott Fitzgerald": "F. Scott Fitzgerald",
+        "Harper Lee": "Harper Lee",
+        "Fyodor Dostoevsky": "Fyodor Dostoyevski",
+        "J.R.R. Tolkien": "J.R.R. Tolkien",
+    }
+
+    @staticmethod
+    def _turkcelestir(baslik: str, yazar: str):
+        tr_baslik = OpenLibraryService.KITAP_CEVIRI_SOZLUGU.get(baslik, baslik)
+        tr_yazar = OpenLibraryService.YAZAR_CEVIRI_SOZLUGU.get(yazar, yazar)
+        return tr_baslik, tr_yazar
+
+    @staticmethod
+    def kitaplari_getir(alt_kategori: str):
+        # 1. Önce önbellekte var mı diye kontrol et
+        if alt_kategori in OpenLibraryService._CACHE:
+            return OpenLibraryService._CACHE[alt_kategori]
+
+        subject = OpenLibraryService.KATEGORI_MAP.get(alt_kategori, "books")
+        url = f"https://openlibrary.org/subjects/{subject}.json?limit=10"
+        try:
+            response = requests.get(url, timeout=5)
+            if response.status_code == 200:
+                veri = response.json()
+                islenmis_liste = []
+                for index, work in enumerate(veri.get("works", [])):
+                    ham_baslik = work.get("title", "Bilinmeyen Eser")
+                    yazarlar = work.get("authors", [])
+                    ham_yazar = (
+                        yazarlar[0].get("name", "Bilinmeyen Yazar")
+                        if yazarlar
+                        else "Bilinmeyen Yazar"
+                    )
+
+                    baslik, yazar_adi = OpenLibraryService._turkcelestir(
+                        ham_baslik, ham_yazar
+                    )
+
+                    cover_id = work.get("cover_id")
+                    poster_url = (
+                        f"https://covers.openlibrary.org/b/id/{cover_id}-M.jpg"
+                        if cover_id
+                        else f"https://picsum.photos/300/150?random={100 + index}"
+                    )
+                    yil = work.get("first_publish_year", "Bilinmiyor")
+
+                    islenmis_liste.append(
+                        {
+                            "id": f"ol_{index}",
+                            "ad": f"{baslik} - {yazar_adi}",
+                            "sure": random.choice(
+                                ["15-30 Dakika", "30-45 Dakika", "1-2 Saat", "Tüm Gün!"]
+                            ),
+                            "ozet": f"Kitap Türü: {alt_kategori} | Yazar: {yazar_adi}",
+                            "arka_ozet": f"📖 Arka Kapak Özeti:\n\n'{baslik}' adlı bu eser, {yazar_adi} kalemiyle {alt_kategori} türünde okuyucuya benzersiz bir dünya sunuyor. İlk kez {yil} yılında yayınlanan bu kitap, karakter derinliği ve sürükleyici anlatımıyla edebiyat severlerin kütüphanesinde mutlaka yer alması gereken bir başyapıttır.",
+                            "poster": poster_url,
+                        }
+                    )
+                if islenmis_liste:
+                    # 2. Sonucu önbelleğe kaydet
+                    OpenLibraryService._CACHE[alt_kategori] = islenmis_liste
+                    return islenmis_liste
+        except Exception as e:
+            print(f"Kitap API Hatası: {e}")
+
+        yedek = [
+            {
+                "id": "yedek_1",
+                "ad": f"{alt_kategori} - Örnek Eser",
+                "sure": "1-2 Saat",
+                "ozet": "İnternet bağlantısı kurulamadığı için çevrimdışı yedek içerik gösteriliyor.",
+                "arka_ozet": "Bu kitabın arka kapak metni çevrimdışı modda simüle edilmiştir. Eser ana temasıyla okuyucuya derin bir deneyim vaat eder.",
+                "poster": "https://picsum.photos/300/150?random=999",
+            }
+        ]
+        return yedek
+
+
+class TheMealDBService:
+    # --- CACHE (Önbellek) SÖZLÜĞÜ ---
+    _CACHE = {}
+
+    @staticmethod
+    def yemekleri_getir(alt_kategori: str):
+        # 1. Önce önbellekte var mı diye kontrol et
+        if alt_kategori in TheMealDBService._CACHE:
+            return TheMealDBService._CACHE[alt_kategori]
+
+        if alt_kategori == "Tatlılar":
+            url = "https://www.themealdb.com/api/json/v1/1/filter.php?c=Dessert"
+        else:
+            url = "https://www.themealdb.com/api/json/v1/1/search.php?f=a"
+
+        try:
+            response = requests.get(url, timeout=5)
+            if response.status_code == 200:
+                veri = response.json()
+                meals = veri.get("meals", [])
+                if not meals:
+                    alt_url = "https://www.themealdb.com/api/json/v1/1/search.php?s="
+                    response = requests.get(alt_url, timeout=5)
+                    meals = response.json().get("meals", [])
+
+                islenmis_liste = []
+                for index, meal in enumerate(meals[:12]):
+                    malzemeler_listesi = []
+                    for i in range(1, 21):
+                        ing = meal.get(f"strIngredient{i}")
+                        measure = meal.get(f"strMeasure{i}")
+                        if ing and ing.strip():
+                            tr_ing = CeviriYardimcisi.malzeme_cevir(ing.strip())
+                            olcek = measure.strip() if measure else ""
+                            malzemeler_listesi.append(f"• {olcek} {tr_ing}")
+
+                    malzemeler_metni = (
+                        "\n".join(malzemeler_listesi)
+                        if malzemeler_listesi
+                        else "Malzeme listesi bulunamadı."
+                    )
+                    ham_tarif = meal.get("strInstructions", "Tarif detayı bulunmuyor.")
+                    tarif = CeviriYardimcisi.tarif_cevir(ham_tarif)
+                    ulke = CeviriYardimcisi.ulke_cevir(meal.get("strArea", "Dünya"))
+                    kategori_tipi = CeviriYardimcisi.kategori_cevir(
+                        meal.get("strCategory", "Yemek")
+                    )
+                    yemek_adi = meal.get("strMeal", "Lezzetli Yemek")
+                    yemek_resmi = meal.get(
+                        "strMealThumb", "https://picsum.photos/300/150?random=711"
+                    )
+
+                    islenmis_liste.append(
+                        {
+                            "id": meal.get("idMeal", f"m_{index}"),
+                            "ad": yemek_adi,
+                            "sure": random.choice(
+                                ["30-45 Dakika", "45-60 Dakika", "1-2 Saat"]
+                            ),
+                            "ozet": f"Mutfağı: {ulke} Mutfağı | Tür: {kategori_tipi}",
+                            "poster": yemek_resmi,
+                            "malzemeler": malzemeler_metni,
+                            "tarif": tarif,
+                            "bilgi": f"Bu enfes lezzet geleneksel olarak {ulke} mutfağına aittir ve {kategori_tipi.lower()} kategorisinde sofraların vazgeçilmezidir.",
+                            "arka_ozet": f"🍳 MALZEMELER:\n{malzemeler_metni}\n\n📝 HAZIRLANIŞI:\n{tarif}",
+                        }
+                    )
+                if islenmis_liste:
+                    # 2. Sonucu önbelleğe kaydet
+                    TheMealDBService._CACHE[alt_kategori] = islenmis_liste
+                    return islenmis_liste
+        except Exception as e:
+            print(f"Yemek API Hatası: {e}")
+
+        yedek = [
+            {
+                "id": "yedek_yemek",
+                "ad": "İtalyan Usulü Ev Yapımı Makarna",
+                "sure": "30-45 Dakika",
+                "ozet": "Taze sos ve el açması lezzet (Çevrimdışı Mod).",
+                "poster": "https://www.themealdb.com/images/media/meals/ustsqw1468250014.jpg",
+                "malzemeler": "• 2 su bardağı un\n• 2 yumurta\n• Zeytinyağı ve domates sosu",
+                "tarif": "1. Un ve yumurtayı bir kapta iyice karıştırıp hamur yoğurun.\n2. Hamuru şeritler halinde ince açıp kesin.\n3. Kaynar suda haşlayıp özel sosla buluşturun.",
+                "bilgi": "Kökleri İtalya'ya dayanır ve tarihi çok eskilere uzanan dünyaca ünlü bir yemektir.",
+                "arka_ozet": "🍳 MALZEMELER:\n• 2 su bardağı un\n• 2 yumurta\n• Zeytinyağı ve domates sosu\n\n📝 HAZIRLANIŞI:\n1. Un ve yumurtayı bir kapta iyice karıştırıp hamur yoğurun.\n2. Hamuru şeritler halinde ince açıp kesin.\n3. Kaynar suda haşlayıp özel sosla buluşturun.",
+            }
+        ]
+        return yedek
+
+
+# ==========================================
+# TÜM KATEGORİ İÇERİKLERİ
+# ==========================================
+STATIK_ICERIK_KUTUPHANESI = {
+    "Film": {
+        "Aksiyon": [
+            {
+                "id": "f_ak1",
+                "ad": "Mad Max: Fury Road",
+                "sure": "1-2 Saat",
+                "ozet": "Yüksek tempolu kıyamet sonrası takip filmi.",
+                "arka_ozet": "🎬 Arka Kapak / Film Detayı:\n\nNükleer kıyamet sonrası çölde, zalim Immortan Joe'nun elinden kaçan Max ve Imperator Furiosa'nın adrenalin dolu yolculuğu.",
+                "poster": "https://picsum.photos/300/150?random=501",
+            }
+        ],
+        "Dram": [
+            {
+                "id": "f_dr1",
+                "ad": "Esaretin Bedeli (The Shawshank Redemption)",
+                "sure": "1-2 Saat",
+                "ozet": "Haksız mahkumiyet ve umut hikayesi.",
+                "arka_ozet": "🎬 Arka Kapak / Film Detayı:\n\nİşlemediği bir cinayet yüzünden Shawshank Hapishanesi'ne mahkum edilen bankacı Andy Dufresne'in yıllara yayılan umut, sabır ve özgürlük mücadelesi.",
+                "poster": "https://picsum.photos/300/150?random=502",
+            }
+        ],
+        "Komedi": [
+            {
+                "id": "f_km1",
+                "ad": "The Truman Show",
+                "sure": "1-2 Saat",
+                "ozet": "Yaşamı baştan sona kurgu olan bir adamın hikayesi.",
+                "arka_ozet": "🎬 Arka Kapak / Film Detayı:\n\nTüm hayatı 7/24 canlı yayınlanan devasa bir realite şov setinden ibaret olan Truman Burbank'in gerçekleri keşfetme yolculuğu.",
+                "poster": "https://picsum.photos/300/150?random=503",
+            }
+        ],
+        "Gerilim & Gizem": [
+            {
+                "id": "f_gg1",
+                "ad": "Zindandan Kaçış / Se7en",
+                "sure": "1-2 Saat",
+                "ozet": "Yedi ölümcül günah üzerine kurulu karanlık bir polisiye.",
+                "arka_ozet": "🎬 Arka Kapak / Film Detayı:\n\nİki dedektif, seri katilin işlediği yedi ölümcül günah temalı tüyler ürpertici cinayetleri çözmek için zamanla yarışıyor.",
+                "poster": "https://picsum.photos/300/150?random=504",
+            }
+        ],
+        "Korku": [
+            {
+                "id": "f_kr1",
+                "ad": "Korku Seansı (The Conjuring)",
+                "sure": "1-2 Saat",
+                "ozet": "Gerçek olaylardan esinlenmiş ürpertici bir malikane hikayesi.",
+                "arka_ozet": "🎬 Arka Kapak / Film Detayı:\n\nParanormal olaylar araştırıcısı Ed ve Lorraine Warren çifti, karanlık bir güç tarafından kuşatılmış bir çiftlik evindeki aileyi kurtarmaya çalışıyor.",
+                "poster": "https://picsum.photos/300/150?random=505",
+            }
+        ],
+        "Macera": [
+            {
+                "id": "f_mc1",
+                "ad": "Yüzüklerin Efendisi: Yüzük Kardeşliği",
+                "sure": "Tüm Gün!",
+                "ozet": "Orta Dünya'yı kurtarmak için yola çıkan epik macera.",
+                "arka_ozet": "🎬 Arka Kapak / Film Detayı:\n\nKüçük bir Hobbit olan Frodo Baggins, Tek Yüzük'ü yok etmek ve karanlıklar lordu Sauron'u durdurmak üzere tehlikeli bir yolculuğa çıkar.",
+                "poster": "https://picsum.photos/300/150?random=506",
+            }
+        ],
+        "Romantik": [
+            {
+                "id": "f_rm1",
+                "ad": "Aşkın 500 Günü (500) Days of Summer",
+                "sure": "1-2 Saat",
+                "ozet": "Gerçekçi ve tatlı-ekşi bir modern aşk hikayesi.",
+                "arka_ozet": "🎬 Arka Kapak / Film Detayı:\n\nAşka ve kadere inanan Tom ile aşkın varlığına inanmayan Summer'ın karmaşık ilişkisinin 500 günlük kronolojisi.",
+                "poster": "https://picsum.photos/300/150?random=507",
+            }
+        ],
+        "Bilim Kurgu": [
+            {
+                "id": "f_bk1",
+                "ad": "Yıldızlararası (Interstellar)",
+                "sure": "Tüm Gün!",
+                "ozet": "Solucan deliği ve uzay-zaman bükülmesi temalı bilim kurgu şaheseri.",
+                "arka_ozet": "🎬 Arka Kapak / Film Detayı:\n\nDünya'nın yaşanmaz hale gelmesinin ardından bir grup astronot, insanlığa yeni bir gezegen bulmak için solucan deliğinden geçerek galaksiler arası yolculuk yapar.",
+                "poster": "https://picsum.photos/300/150?random=508",
+            }
+        ],
+        "Fantastik": [
+            {
+                "id": "f_fn1",
+                "ad": "Harry Potter ve Felsefe Taşı",
+                "sure": "1-2 Saat",
+                "ozet": "Büyücülük dünyasına ilk adım.",
+                "arka_ozet": "🎬 Arka Kapak / Film Detayı:\n\n11 yaşındaki Harry Potter, aslında bir büyücü olduğunu öğrenir ve Hogwarts Cadılık ve Büyücülük Okulu'na kabul edilir.",
+                "poster": "https://picsum.photos/300/150?random=509",
+            }
+        ],
+        "Belgesel": [
+            {
+                "id": "f_bl1",
+                "ad": "Our Planet (Gezegenimiz)",
+                "sure": "1-2 Saat",
+                "ozet": "Dünya'nın vahşi doğasını ve ekosistemini gözler önüne seren belgesel.",
+                "arka_ozet": "🎬 Arka Kapak / Film Detayı:\n\nDünyanın en uzak köşelerindeki hayvanların yaşam mücadelesini ve iklim değişikliğinin doğaya etkilerini muhteşem görüntülerle anlatan yapım.",
+                "poster": "https://picsum.photos/300/150?random=510",
+            }
+        ],
+        "Animasyon": [
+            {
+                "id": "f_an1",
+                "ad": "Ruhların Kaçışı (Spirited Away)",
+                "sure": "1-2 Saat",
+                "ozet": "Miyazaki klasiği büyülü bir ruhlar diyarı masalı.",
+                "arka_ozet": "🎬 Arka Kapak / Film Detayı:\n\n10 yaşındaki Chihiro, ailesinin domuza dönüştüğü, tanrıların ve ruhların konakladığı gizemli bir kaplıcada çalışmak zorunda kalır.",
+                "poster": "https://picsum.photos/300/150?random=511",
+            }
+        ],
+        "Müzikal": [
+            {
+                "id": "f_mz1",
+                "ad": "La La Land",
+                "sure": "1-2 Saat",
+                "ozet": "Los Angeles'ta geçen caz ve tutku dolu bir müzikal.",
+                "arka_ozet": "🎬 Arka Kapak / Film Detayı:\n\nBir caz piyanisti ile hevesli bir aktrisin hayallerinin peşinden koşarken yollarının kesişmesini ve aşklarını konu alır.",
+                "poster": "https://picsum.photos/300/150?random=512",
+            }
+        ],
+    },
+    "Dizi": {
+        "Mini Dizi": [
+            {
+                "id": "d_mn1",
+                "ad": "Chernobyl",
+                "sure": "30-45 Dakika",
+                "ozet": "1986 nükleer felaketinin ardındaki gerçekler.",
+                "arka_ozet": "📺 Dizi Özeti:\n\n1986 yılında gerçekleşen tarihin en büyük insan yapımı felaketlerinden biri olan Çernobil nükleer santral patlamasını ve sonrasında yaşanan fedakarlıkları konu alıyor.",
+                "poster": "https://picsum.photos/300/150?random=601",
+            }
+        ],
+        "Antoloji": [
+            {
+                "id": "d_ant1",
+                "ad": "Black Mirror",
+                "sure": "1-2 Saat",
+                "ozet": "Teknolojinin karanlık ve distopik yüzü.",
+                "arka_ozet": "📺 Dizi Özeti:\n\nHer bölümü birbirinden bağımsız, yakın gelecekte teknolojinin insan psikolojisi ve toplum üzerindeki çarpık etkilerini işleyen antoloji dizisi.",
+                "poster": "https://picsum.photos/300/150?random=602",
+            }
+        ],
+        "Gençlik": [
+            {
+                "id": "d_gns1",
+                "ad": "Stranger Things",
+                "sure": "1-2 Saat",
+                "ozet": "80'ler nostaljisi ve paralel evren gizemi.",
+                "arka_ozet": "📺 Dizi Özeti:\n\nKüçük bir kasabada kaybolan bir çocuğun ardından arkadaşlarının keşfettiği üstün güçlere sahip gizemli bir kız ve 'Baş Aşağı' adı verilen tehlikeli bir boyut.",
+                "poster": "https://picsum.photos/300/150?random=603",
+            }
+        ],
+        "Komedi (Sitcom)": [
+            {
+                "id": "d_sit1",
+                "ad": "How I Met Your Mother",
+                "sure": "15-30 Dakika",
+                "ozet": "Ted'in çocuklarına anneleriyle nasıl tanıştığını anlatması.",
+                "arka_ozet": "📺 Dizi Özeti:\n\n2030 yılında Ted Mosby'nin çocuklarına anneleriyle tanışana kadar geçirdiği eğlenceli New York yıllarını ve dostluklarını anlatması.",
+                "poster": "https://picsum.photos/300/150?random=604",
+            }
+        ],
+        "Dram": [
+            {
+                "id": "d_drm1",
+                "ad": "Breaking Bad",
+                "sure": "1-2 Saat",
+                "ozet": "Kimya öğretmeninin suç dünyasına dönüşümü.",
+                "arka_ozet": "📺 Dizi Özeti:\n\nKanser olduğunu öğrenen lise kimya öğretmeni Walter White'ın, ailesinin geleceğini güvenceye almak için uyuşturucu imalatına girmesini anlatır.",
+                "poster": "https://picsum.photos/300/150?random=605",
+            }
+        ],
+        "Reality Show": [
+            {
+                "id": "d_rlt1",
+                "ad": "Survivor / Chef's Table",
+                "sure": "45-60 Dakika",
+                "ozet": "Dünyaca ünlü şeflerin mutfak yolculukları.",
+                "arka_ozet": "📺 Dizi Özeti:\n\nDünyanın dört bir yanından öncü şeflerin yaratıcı süreçlerini, mutfak felsefelerini ve kişisel hikayelerini konu alan belgesel tadında bir reality yapım.",
+                "poster": "https://picsum.photos/300/150?random=606",
+            }
+        ],
+        "Prosedürel Drama": [
+            {
+                "id": "d_prs1",
+                "ad": "House M.D.",
+                "sure": "1-2 Saat",
+                "ozet": "Antisosyal ama dahi Doktor Gregory House'un vakaları.",
+                "arka_ozet": "📺 Dizi Özeti:\n\nTıbbi gizemleri çözmekte üstüne tanımayan, insanlardan nefret eden ama hayat kurtaran bir teşhis uzmanının hastane maceraları.",
+                "poster": "https://picsum.photos/300/150?random=607",
+            }
+        ],
+    },
+    "Satranç": {
+        "Açılışlar": [
+            {
+                "id": "s_ac1",
+                "ad": "İspanyol Açılışı (Ruy Lopez)",
+                "sure": "15-30 Dakika",
+                "ozet": "1. e4 e5 2. Nf3 Nc6 3. Bb5 hamleleriyle başlayan klasik açılış.",
+                "arka_ozet": "♟️ Stratejik Açılış Notu:\n\nSiyahın c6’daki atını baskı altına alarak merkezin kontrolünü ele geçirmeyi amaçlayan, satranç tarihinin en köklü ve güvenilir açılışlarından biridir.",
+                "poster": "https://picsum.photos/300/150?random=701",
+            },
+            {
+                "id": "s_ac2",
+                "ad": "Sicilya Savunması (Najdorf Varyantı)",
+                "sure": "15-30 Dakika",
+                "ozet": "1. e4 c5 ile simetrik olmayan keskin bir mücadele.",
+                "arka_ozet": "♟️ Stratejik Açılış Notu:\n\nSiyahın beraberliğe razı olmadığı, beyazın d4 sürüşüne karşı e5 karesini kontrol ederek karşı saldırı planladığı dinamik bir savunmadır.",
+                "poster": "https://picsum.photos/300/150?random=702",
+            }
+        ],
+        "Oyun Sonu": [
+            {
+                "id": "s_os1",
+                "ad": "Temel Piyon Terfisi ve Kare Kuralı",
+                "sure": "15-30 Dakika",
+                "ozet": "Yalnız kalan şah ve piyon ile oyun sonu tekniği.",
+                "arka_ozet": "♟️ Oyun Sonu Taktiği:\n\nRakip şahın piyonu yakalayıp yakalayamayacağını hesaplamada kullanılan 'kare kuralı' ile vezire çıkış pratikleri.",
+                "poster": "https://picsum.photos/300/150?random=703",
+            }
+        ],
+    },
+    "Spor": {
+        "Kardiyo": [
+            {
+                "id": "sp_kr1",
+                "ad": "20 Dakikalık Evde HIIT Antrenmanı",
+                "sure": "15-30 Dakika",
+                "ozet": "Ekipmansız yüksek yoğunluklu interval antrenman.",
+                "arka_ozet": "🏋️ Antrenman Programı:\n\nJumping Jacks, Mountain Climbers, Burpees ve High Knees hareketleri ile 4 Tur (45 sn çalışma / 15 sn dinlenme).",
+                "poster": "https://picsum.photos/300/150?random=801",
+            }
+        ],
+        "Esneme": [
+            {
+                "id": "sp_es1",
+                "ad": "Gün Sonu Tüm Vücut Esnetme Rutini",
+                "sure": "15-30 Dakika",
+                "ozet": "Kasları rahatlatan ve omurgayı gevşeten hareketler.",
+                "arka_ozet": "🧘 Esneme Rehberi:\n\nKedi-İnek pozu, çocuk pozu ve hamstring germe hareketleriyle kas laktik asidini azaltan esneme akışı.",
+                "poster": "https://picsum.photos/300/150?random=802",
+            }
+        ],
+    },
+    "Sudoku": {
+        "Kolay": [
+            {
+                "id": "sdk_kls1",
+                "ad": "Başlangıç Seviyesi 9x9 Sudoku #101",
+                "sure": "15-30 Dakika",
+                "ozet": "Tek haneli rakip eleme mantığıyla ilerleyen bulmaca.",
+                "arka_ozet": "🧩 Çözüm İpucu:\n\nİlk adımda satır ve sütunlarda eksik olan 1-9 rakamlarını 3x3 kutucuklara tek tek yerleştirerek mantık yürütün.",
+                "poster": "https://picsum.photos/300/150?random=851",
+            }
+        ],
+        "Zor": [
+            {
+                "id": "sdk_zor1",
+                "ad": "Usta Seviyesi 9x9 Sudoku #404 (X-Wing Tekniği)",
+                "sure": "30-45 Dakika",
+                "ozet": "İleri seviye aday rakip (pencil mark) bulmacası.",
+                "arka_ozet": "🧩 Çözüm İpucu:\n\nX-Wing stratejisini kullanarak satır ve sütun çakışmalarındaki olasılıkları eleyin.",
+                "poster": "https://picsum.photos/300/150?random=852",
+            }
+        ],
+    },
+    "Örgü": {
+        "Atkı ve Bere": [
+            {
+                "id": "org_atk1",
+                "ad": "Kolay Pirinç Örgü Kış Beresi",
+                "sure": "Tüm Gün!",
+                "ozet": "Başlangıç dostu sıcak tutan yumuşak bere modeli.",
+                "arka_ozet": "🧶 Örgü Tarifi:\n\n1 düz, 1 ters örgü tekniğiyle lastik örgüden başlayıp tepe noktasında ilmek eksilterek tamamlayın.",
+                "poster": "https://picsum.photos/300/150?random=901",
+            }
+        ],
+        "Amigurumi": [
+            {
+                "id": "org_amg1",
+                "ad": "Amigurumi Sevimli Uyku Ayıcığı",
+                "sure": "Tüm Gün!",
+                "ozet": "Tığ işi sık iğne tekniğiyle minik oyuncak yapımı.",
+                "arka_ozet": "🧶 Örgü Tarifi:\n\nSihirli halka ile başlayıp gövde, kulaklar ve güvenlik gözleri montajıyla el yapımı amigurumi ayıcık.",
+                "poster": "https://picsum.photos/300/150?random=902",
+            }
+        ],
+    },
+}
+
+KATEGORILER = {
+    "Kitap": {
+        "icon": ft.Icons.MENU_BOOK,
+        "alt": [
+            "Roman",
+            "Öykü",
+            "Klasikler",
+            "Polisiye",
+            "Bilim Kurgu",
+            "Fantastik",
+            "Dram",
+            "Komedi",
+            "Romantik",
+            "Macera",
+            "Tarih",
+            "Anı",
+            "Biyografi",
+            "Kişisel Gelişim",
+            "İş Dünyası",
+        ],
+        "tip": "api_kitap",
+    },
+    "Film": {
+        "icon": ft.Icons.MOVIE,
+        "alt": [
+            "Aksiyon",
+            "Dram",
+            "Komedi",
+            "Gerilim & Gizem",
+            "Korku",
+            "Macera",
+            "Romantik",
+            "Bilim Kurgu",
+            "Fantastik",
+            "Belgesel",
+            "Animasyon",
+            "Müzikal",
+        ],
+        "tip": "statik",
+    },
+    "Dizi": {
+        "icon": ft.Icons.TV,
+        "alt": [
+            "Mini Dizi",
+            "Antoloji",
+            "Gençlik",
+            "Komedi (Sitcom)",
+            "Dram",
+            "Reality Show",
+            "Prosedürel Drama",
+        ],
+        "tip": "statik",
+    },
+    "Satranç": {
+        "icon": ft.Icons.SPORTS_ESPORTS,
+        "alt": ["Açılışlar", "Oyun Sonu"],
+        "tip": "statik",
+    },
+    "Yemek": {
+        "icon": ft.Icons.RESTAURANT,
+        "alt": ["Ana Yemek", "Tatlılar"],
+        "tip": "api_yemek",
+    },
+    "Spor": {
+        "icon": ft.Icons.FITNESS_CENTER,
+        "alt": ["Kardiyo", "Esneme"],
+        "tip": "statik",
+    },
+    "Sudoku": {
+        "icon": ft.Icons.GRID_3X3,
+        "alt": ["Kolay", "Zor"],
+        "tip": "statik",
+    },
+    "Örgü": {
+        "icon": ft.Icons.BRUSH,
+        "alt": ["Atkı ve Bere", "Amigurumi"],
+        "tip": "statik",
+    },
+}
+
+
+def get_tema():
+    return RENK_PALETLERI[state["aktif_tema"]]
+
+
+def xp_ekle(miktar: int):
+    k = state["kullanici"]
+    k["xp"] += miktar
+    k["tamamlanan_gorev_sayisi"] += 1
+    if k["xp"] >= k["max_xp"]:
+        k["xp"] -= k["max_xp"]
+        k["level"] += 1
+        k["max_xp"] = int(k["max_xp"] * 1.5)
+
+
+# ==========================================
+# 3. FLET ARAYÜZ MİMARİSİ
+# ==========================================
+
+
+def main(page: ft.Page):
+    page.title = "Boşluk - Türkçe Dinamik API Kart Keşfi"
+    page.window.width = 390
+    page.window.height = 780
+    page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
+    page.vertical_alignment = ft.MainAxisAlignment.CENTER
+    page.padding = 0
+
+    def render(icerik):
+        t = get_tema()
+        page.bgcolor = t["arka_plan"]
+        ana_kapsayici = ft.Container(
+            content=icerik,
+            bgcolor=t["arka_plan"],
+            expand=True,
+            alignment=ft.Alignment(0, 0),
+            padding=15,
+        )
+        page.controls.clear()
+        page.add(ana_kapsayici)
+        page.update()
+
+    def ust_bar_olustur():
+        t = get_tema()
+        k = state["kullanici"]
+        sol_profil = ft.Container(
+            content=ft.Row(
+                [
+                    ft.CircleAvatar(
+                        content=ft.Icon(ft.Icons.PERSON, color="#FFFFFF"),
+                        bgcolor=t["vurgu"],
+                        radius=18,
+                    ),
+                    ft.Column(
+                        [
+                            ft.Text(
+                                f"@{k['kullanici_adi']} (Lvl {k['level']})",
+                                size=11,
+                                weight=ft.FontWeight.BOLD,
+                                color=t["yazi"],
+                            ),
+                            ft.ProgressBar(
+                                value=k["xp"] / k["max_xp"],
+                                width=80,
+                                color=t["vurgu"],
+                                bgcolor="#444444",
+                            ),
+                        ],
+                        spacing=2,
+                    ),
+                ],
+                spacing=8,
+            ),
+            on_click=lambda e: profil_ekrani_ac(),
+            ink=True,
+            padding=5,
+        )
+        sag_ayarlar = ft.IconButton(
+            icon=ft.Icons.SETTINGS,
+            icon_color=t["ana"],
+            icon_size=24,
+            on_click=lambda e: ayarlar_ekrani_ac(),
+        )
+        return ft.Container(
+            content=ft.Row(
+                [sol_profil, sag_ayarlar],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
+            width=340,
+            padding=ft.Padding(0, 0, 0, 5),
+        )
+
+    def giris_ekrani_ac():
+        t = get_tema()
+        kullanici_input = ft.TextField(
+            label="Kullanıcı Adı",
+            width=320,
+            bgcolor=t["input_bg"],
+            color=t["yazi"],
+            label_style=ft.TextStyle(color=t["vurgu"]),
+        )
+        sifre_input = ft.TextField(
+            label="Şifre",
+            password=True,
+            can_reveal_password=True,
+            width=320,
+            bgcolor=t["input_bg"],
+            color=t["yazi"],
+            label_style=ft.TextStyle(color=t["vurgu"]),
+        )
+        hata_txt = ft.Text("", color="#E57373", size=12)
+
+        def giris_yap(e):
+            if kullanici_input.value and sifre_input.value:
+                state["kullanici"]["kullanici_adi"] = kullanici_input.value
+                ana_ekrana_gec()
+            else:
+                hata_txt.value = "Lütfen alanları doldurun!"
+                page.update()
+
+        icerik = ft.Column(
+            [
+                ft.Text(
+                    "BOŞLUK", size=32, weight=ft.FontWeight.BOLD, color=t["ana"]
+                ),
+                ft.Text("Giriş Yapın", size=14, color=t["vurgu"]),
+                ft.Divider(height=10, color="transparent"),
+                kullanici_input,
+                sifre_input,
+                hata_txt,
+                ft.ElevatedButton(
+                    "GİRİŞ YAP",
+                    on_click=giris_yap,
+                    bgcolor=t["ana"],
+                    color="#FFFFFF",
+                    width=320,
+                    height=45,
+                ),
+                ft.Row(
+                    [
+                        ft.Text("Hesabın yok mu?", color=t["yazi"], size=12),
+                        ft.TextButton(
+                            "Kayıt Ol",
+                            on_click=lambda e: kayit_ekrani_ac(),
+                            style=ft.ButtonStyle(color=t["vurgu"]),
+                        ),
+                    ],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                ),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=10,
+        )
+        render(icerik)
+
+    def kayit_ekrani_ac():
+        t = get_tema()
+        kullanici_input = ft.TextField(
+            label="Kullanıcı Adı",
+            width=320,
+            bgcolor=t["input_bg"],
+            color=t["yazi"],
+            label_style=ft.TextStyle(color=t["vurgu"]),
+        )
+        email_input = ft.TextField(
+            label="E-posta Adresi",
+            width=320,
+            bgcolor=t["input_bg"],
+            color=t["yazi"],
+            label_style=ft.TextStyle(color=t["vurgu"]),
+        )
+        sifre_input = ft.TextField(
+            label="Şifre",
+            password=True,
+            can_reveal_password=True,
+            width=320,
+            bgcolor=t["input_bg"],
+            color=t["yazi"],
+            label_style=ft.TextStyle(color=t["vurgu"]),
+        )
+        hata_txt = ft.Text("", color="#E57373", size=12)
+
+        def kayit_ol(e):
+            if kullanici_input.value and email_input.value and sifre_input.value:
+                state["kullanici"]["kullanici_adi"] = kullanici_input.value
+                state["kullanici"]["email"] = email_input.value
+                ana_ekrana_gec()
+            else:
+                hata_txt.value = "Lütfen tüm bilgileri doldurun!"
+                page.update()
+
+        icerik = ft.Column(
+            [
+                ft.Text(
+                    "BOŞLUK", size=32, weight=ft.FontWeight.BOLD, color=t["ana"]
+                ),
+                ft.Text("Yeni Hesap Oluştur", size=14, color=t["vurgu"]),
+                ft.Divider(height=5, color="transparent"),
+                kullanici_input,
+                email_input,
+                sifre_input,
+                hata_txt,
+                ft.ElevatedButton(
+                    "KAYIT OL VE BAŞLA",
+                    on_click=kayit_ol,
+                    bgcolor=t["ana"],
+                    color="#FFFFFF",
+                    width=320,
+                    height=45,
+                ),
+                ft.Row(
+                    [
+                        ft.Text("Zaten hesabın var mı?", color=t["yazi"], size=12),
+                        ft.TextButton(
+                            "Giriş Yap",
+                            on_click=lambda e: giris_ekrani_ac(),
+                            style=ft.ButtonStyle(color=t["vurgu"]),
+                        ),
+                    ],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                ),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=10,
+        )
+        render(icerik)
+
+    def ana_ekrana_gec():
+        t = get_tema()
+
+        def kategori_kart(isim, icon):
+            return ft.Container(
+                content=ft.Column(
+                    [
+                        ft.Icon(icon, size=28, color=t["ana"]),
+                        ft.Text(
+                            isim,
+                            size=11,
+                            weight=ft.FontWeight.BOLD,
+                            color=t["yazi"],
+                            text_align=ft.TextAlign.CENTER,
+                            max_lines=1,
+                        ),
+                    ],
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    spacing=4,
+                ),
+                bgcolor=t["kart"],
+                border_radius=12,
+                border=ft.Border.all(
+                    1,
+                    (
+                        "#333333"
+                        if "Gece" in state["aktif_tema"]
+                        or "Siber" in state["aktif_tema"]
+                        else "#E0E0E0"
+                    ),
+                ),
+                on_click=lambda e: kategori_detay_ac(isim),
+                ink=True,
+            )
+
+        grid = ft.GridView(
+            runs_count=2,
+            max_extent=150,
+            child_aspect_ratio=1.3,
+            spacing=10,
+            run_spacing=10,
+            width=320,
+            height=400,
+        )
+        for k_adi, k_veri in KATEGORILER.items():
+            grid.controls.append(kategori_kart(k_adi, k_veri["icon"]))
+
+        icerik = ft.Column(
+            [
+                ust_bar_olustur(),
+                ft.Text("BOŞLUK", size=22, weight=ft.FontWeight.BOLD, color=t["ana"]),
+                ft.Text(
+                    "Temel Taşlar & Türkçe Kategori Keşfi", size=12, color=t["vurgu"]
+                ),
+                ft.Divider(height=5, color="transparent"),
+                grid,
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=6,
+            scroll=ft.ScrollMode.AUTO,
+        )
+        render(icerik)
+
+    def kategori_detay_ac(kategori_adi):
+        t = get_tema()
+        kategori = KATEGORILER[kategori_adi]
+
+        def opt(m):
+            return ft.dropdown.Option(
+                key=m, content=ft.Text(m, color=t["dropdown_yazi"])
+            )
+
+        alt_secim = ft.RadioGroup(
+            content=ft.Column(
+                [
+                    ft.Radio(
+                        value=o, label=o, label_style=ft.TextStyle(color=t["yazi"])
+                    )
+                    for o in kategori["alt"]
+                ],
+                spacing=3,
+            )
+        )
+
+        sure_secici = ft.Dropdown(
+            label="Süre (İsteğe Bağlı)",
+            width=320,
+            bgcolor=t["input_bg"],
+            options=[
+                opt("Fark Etmez / Tüm Süreler"),
+                opt("15-30 Dakika"),
+                opt("30-45 Dakika"),
+                opt("1-2 Saat"),
+                opt("Tüm Gün!"),
+            ],
+            label_style=ft.TextStyle(color=t["yazi"]),
+            text_style=ft.TextStyle(color=t["yazi"]),
+        )
+
+        deste = []
+        mevcut_indeks = [0]
+        kart_arkasi_gosteriliyor = [False]
+
+        kart_kapsayici = ft.Container(
+            padding=15,
+            border_radius=16,
+            width=310,
+            height=350,
+            bgcolor=t["kart"],
+            border=ft.Border.all(2, t["vurgu"]),
+            content=ft.Text(
+                "Bir alt tür seçip 'DESTEYİ AÇ' butonuna basın!",
+                color=t["yazi"],
+                size=12,
+                text_align=ft.TextAlign.CENTER,
+            ),
+            alignment=ft.Alignment(0, 0),
+            ink=True,
+        )
+
+        navigasyon_butonu_satiri = ft.Row(
+            [], alignment=ft.MainAxisAlignment.SPACE_BETWEEN, width=310, visible=False
+        )
+
+        def karti_guncelle():
+            if not deste:
+                return
+
+            navigasyon_butonu_satiri.visible = True
+            geri_btn.disabled = mevcut_indeks[0] == 0
+            ileri_btn.disabled = mevcut_indeks[0] >= len(deste) - 1
+
+            kart_verisi = deste[mevcut_indeks[0]]
+
+            if kart_arkasi_gosteriliyor[0]:
+                # --- ARKA YÜZ ---
+                arka_metin = (
+                    kart_verisi.get("arka_ozet")
+                    or kart_verisi.get("tarif")
+                    or kart_verisi.get("ozet")
+                )
+                kart_kapsayici.content = ft.Column(
+                    [
+                        ft.Container(
+                            content=ft.Row(
+                                [
+                                    ft.Icon(ft.Icons.FLIP, size=16, color=t["vurgu"]),
+                                    ft.Text(
+                                        "ARKA YÜZ (Detay / Özet / Tarif)",
+                                        size=11,
+                                        weight=ft.FontWeight.BOLD,
+                                        color=t["vurgu"],
+                                    ),
+                                ],
+                                alignment=ft.MainAxisAlignment.CENTER,
+                            ),
+                            padding=4,
+                            bgcolor=t["arka_plan"],
+                            border_radius=8,
+                        ),
+                        ft.Text(
+                            kart_verisi.get("ad", ""),
+                            size=13,
+                            weight=ft.FontWeight.BOLD,
+                            color=t["baslik"],
+                            text_align=ft.TextAlign.CENTER,
+                        ),
+                        ft.Container(
+                            content=ft.Column(
+                                [
+                                    ft.Text(
+                                        arka_metin,
+                                        size=11,
+                                        color=t["yazi"],
+                                    )
+                                ],
+                                scroll=ft.ScrollMode.AUTO,
+                            ),
+                            expand=True,
+                            padding=5,
+                        ),
+                        ft.Text(
+                            "🔄 Kartı çevirmek için dokunun",
+                            size=10,
+                            color=t["vurgu"],
+                            italic=True,
+                        ),
+                    ],
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=6,
+                )
+            else:
+                # --- ÖN YÜZ ---
+                kart_kapsayici.content = ft.Column(
+                    [
+                        ft.Container(
+                            content=ft.Row(
+                                [
+                                    ft.Icon(ft.Icons.FRONT_HAND, size=16, color=t["ana"]),
+                                    ft.Text(
+                                        "ÖN YÜZ",
+                                        size=11,
+                                        weight=ft.FontWeight.BOLD,
+                                        color=t["ana"],
+                                    ),
+                                ],
+                                alignment=ft.MainAxisAlignment.CENTER,
+                            ),
+                            padding=4,
+                            bgcolor=t["arka_plan"],
+                            border_radius=8,
+                        ),
+                        ft.Image(
+                            src=kart_verisi.get("poster"),
+                            width=280,
+                            height=130,
+                            fit="cover",
+                            border_radius=8,
+                        ),
+                        ft.Text(
+                            kart_verisi.get("ad", ""),
+                            size=14,
+                            weight=ft.FontWeight.BOLD,
+                            color=t["baslik"],
+                            text_align=ft.TextAlign.CENTER,
+                        ),
+                        ft.Text(
+                            f"Süre: {kart_verisi.get('sure', '')}",
+                            size=12,
+                            color=t["vurgu"],
+                        ),
+                        ft.Text(
+                            kart_verisi.get("ozet", ""),
+                            size=11,
+                            color=t["yazi"],
+                            text_align=ft.TextAlign.CENTER,
+                        ),
+                        ft.Text(
+                            "🔄 Detayları görmek için karta dokunun",
+                            size=10,
+                            color=t["vurgu"],
+                            italic=True,
+                        ),
+                    ],
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=6,
+                )
+            page.update()
+
+        def karti_cevir(e):
+            if not deste:
+                return
+            kart_arkasi_gosteriliyor[0] = not kart_arkasi_gosteriliyor[0]
+            karti_guncelle()
+
+        kart_kapsayici.on_click = karti_cevir
+
+        def desteyi_baslat(e):
+            secilen_alt = alt_secim.value
+            if not secilen_alt:
+                return
+
+            tip = kategori["tip"]
+            nonlocal deste
+            if tip == "api_kitap":
+                deste = OpenLibraryService.kitaplari_getir(secilen_alt)
+            elif tip == "api_yemek":
+                deste = TheMealDBService.yemekleri_getir(secilen_alt)
+            else:
+                deste = STATIK_ICERIK_KUTUPHANESI.get(kategori_adi, {}).get(
+                    secilen_alt, []
+                )
+
+            mevcut_indeks[0] = 0
+            kart_arkasi_gosteriliyor[0] = False
+
+            if not deste:
+                kart_kapsayici.content = ft.Text(
+                    "Bu kriterlere uygun kart bulunamadı.", color=t["yazi"], size=12
+                )
+                navigasyon_butonu_satiri.visible = False
+            else:
+                karti_guncelle()
+                xp_ekle(10)
+
+            page.update()
+
+        baslat_btn = ft.ElevatedButton(
+            "DESTEYİ AÇ",
+            on_click=desteyi_baslat,
+            bgcolor=t["vurgu"],
+            color="#FFFFFF",
+            width=310,
+        )
+
+        cevir_btn = ft.OutlinedButton(
+            "KARTI ÇEVİR (Ön / Arka)",
+            on_click=karti_cevir,
+            width=310,
+            style=ft.ButtonStyle(color=t["ana"]),
+        )
+
+        geri_don_btn = ft.TextButton(
+            "← Kategorilere Dön",
+            on_click=lambda e: ana_ekrana_gec(),
+            style=ft.ButtonStyle(color=t["ana"]),
+        )
+
+        def geri_git(e):
+            if mevcut_indeks[0] > 0:
+                mevcut_indeks[0] -= 1
+                kart_arkasi_gosteriliyor[0] = False
+                karti_guncelle()
+
+        def ileri_git(e):
+            if mevcut_indeks[0] < len(deste) - 1:
+                mevcut_indeks[0] += 1
+                kart_arkasi_gosteriliyor[0] = False
+                karti_guncelle()
+
+        geri_btn = ft.ElevatedButton("Geri", on_click=geri_git, bgcolor=t["ana"])
+        ileri_btn = ft.ElevatedButton("İleri", on_click=ileri_git, bgcolor=t["ana"])
+        navigasyon_butonu_satiri.controls = [geri_btn, ileri_btn]
+
+        icerik = ft.Column(
+            [
+                ust_bar_olustur(),
+                ft.Row([geri_don_btn], alignment=ft.MainAxisAlignment.START),
+                ft.Text(
+                    f"{kategori_adi} Keşfi",
+                    size=18,
+                    weight=ft.FontWeight.BOLD,
+                    color=t["ana"],
+                ),
+                ft.Container(
+                    content=ft.Column(
+                        [
+                            ft.Text(
+                                "Alt Tür Seçin:",
+                                weight=ft.FontWeight.BOLD,
+                                color=t["vurgu"],
+                                size=12,
+                            ),
+                            alt_secim,
+                            sure_secici,
+                            baslat_btn,
+                        ],
+                        spacing=6,
+                        scroll=ft.ScrollMode.AUTO,
+                    ),
+                    height=150,
+                    width=320,
+                ),
+                ft.Divider(height=5, color="transparent"),
+                kart_kapsayici,
+                cevir_btn,
+                navigasyon_butonu_satiri,
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=6,
+            scroll=ft.ScrollMode.AUTO,
+        )
+        render(icerik)
+
+    def profil_ekrani_ac():
+        t = get_tema()
+        k = state["kullanici"]
+        rozet_kontrolleri = []
+        for r in k["rozetler"]:
+            rozet_kontrolleri.append(
+                ft.ListTile(
+                    leading=ft.Icon(
+                        r["icon"], color=t["vurgu"] if r["kazanildi"] else "#666666"
+                    ),
+                    title=ft.Text(
+                        r["isim"], color=t["yazi"], weight=ft.FontWeight.BOLD
+                    ),
+                    subtitle=ft.Text(r["aciklama"], color=t["yazi"], size=11),
+                    trailing=ft.Icon(
+                        ft.Icons.CHECK if r["kazanildi"] else ft.Icons.LOCK,
+                        color="#81C784" if r["kazanildi"] else "#666666",
+                    ),
+                )
+            )
+
+        icerik = ft.Column(
+            [
+                ust_bar_olustur(),
+                ft.Text(
+                    "Profil & Rozetler",
+                    size=20,
+                    weight=ft.FontWeight.BOLD,
+                    color=t["ana"],
+                ),
+                ft.Container(
+                    content=ft.Column(
+                        [
+                            ft.Text(
+                                f"Kullanıcı: @{k['kullanici_adi']}",
+                                color=t["yazi"],
+                                weight=ft.FontWeight.BOLD,
+                            ),
+                            ft.Text(f"E-posta: {k['email']}", color=t["yazi"], size=12),
+                            ft.Text(f"Adres: {k['adres']}", color=t["yazi"], size=12),
+                            ft.Divider(color=t["vurgu"]),
+                            ft.Text(
+                                f"Seviye: {k['level']} | Toplam XP: {k['xp']}/{k['max_xp']}",
+                                color=t["ana"],
+                                weight=ft.FontWeight.BOLD,
+                            ),
+                            ft.Text(
+                                f"Tamamlanan Görev: {k['tamamlanan_gorev_sayisi']}",
+                                color=t["yazi"],
+                                size=12,
+                            ),
+                        ],
+                        spacing=6,
+                    ),
+                    bgcolor=t["kart"],
+                    padding=12,
+                    border_radius=10,
+                    width=320,
+                ),
+                ft.Text("Rozetlerim", size=14, weight=ft.FontWeight.BOLD, color=t["vurgu"]),
+                ft.Column(rozet_kontrolleri, spacing=4, width=320),
+                ft.TextButton(
+                    "← Ana Ekrana Dön",
+                    on_click=lambda e: ana_ekrana_gec(),
+                    style=ft.ButtonStyle(color=t["ana"]),
+                ),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=8,
+            scroll=ft.ScrollMode.AUTO,
+        )
+        render(icerik)
+
+    def ayarlar_ekrani_ac():
+        t = get_tema()
+        tema_secici = ft.Dropdown(
+            label="Tema Seçimi",
+            width=320,
+            bgcolor=t["input_bg"],
+            value=state["aktif_tema"],
+            options=[
+                ft.dropdown.Option(
+                    key=k, content=ft.Text(k, color=t["dropdown_yazi"])
+                )
+                for k in RENK_PALETLERI.keys()
+            ],
+            label_style=ft.TextStyle(color=t["yazi"]),
+            text_style=ft.TextStyle(color=t["yazi"]),
+        )
+
+        kayit_mesaji = ft.Text("", color="#81C784", size=12)
+
+        def kaydet_tikla(e):
+            if tema_secici.value:
+                state["aktif_tema"] = tema_secici.value
+                kayit_mesaji.value = "Tema başarıyla kaydedildi!"
+                page.update()
+                ayarlar_ekrani_ac()
+
+        kaydet_btn = ft.ElevatedButton(
+            "KAYDET",
+            on_click=kaydet_tikla,
+            bgcolor=t["vurgu"],
+            color="#FFFFFF",
+            width=320,
+        )
+
+        icerik = ft.Column(
+            [
+                ust_bar_olustur(),
+                ft.Text("Ayarlar", size=20, weight=ft.FontWeight.BOLD, color=t["ana"]),
+                ft.Container(
+                    content=ft.Column(
+                        [
+                            ft.Text(
+                                "Görünüm Ayrıntıları",
+                                weight=ft.FontWeight.BOLD,
+                                color=t["vurgu"],
+                                size=12,
+                            ),
+                            tema_secici,
+                            kaydet_btn,
+                            kayit_mesaji,
+                        ],
+                        spacing=10,
+                    ),
+                    bgcolor=t["kart"],
+                    padding=15,
+                    border_radius=10,
+                    width=320,
+                ),
+                ft.Divider(height=20, color="transparent"),
+                ft.TextButton(
+                    "← Ana Ekrana Dön",
+                    on_click=lambda e: ana_ekrana_gec(),
+                    style=ft.ButtonStyle(color=t["ana"]),
+                ),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=10,
+            scroll=ft.ScrollMode.AUTO,
+        )
+        render(icerik)
+
+    giris_ekrani_ac()
+
+
+if __name__ == "__main__":
+    ft.app(target=main)

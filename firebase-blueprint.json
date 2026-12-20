@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile, theme preference, XP/level progression, and category exploration counters for a BOŞLUK user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display handle chosen by the user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120,
+          "description": "User email address (private PII)."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "User city/region string (private PII)."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["Gece Moru", "Orijinal Krem", "Siber Mavi"],
+          "maxLength": 32,
+          "description": "Active visual theme palette."
+        },
+        "xp": {
+          "type": "number",
+          "description": "Current level experience points (0..1000000)."
+        },
+        "maxXp": {
+          "type": "number",
+          "description": "XP threshold required to reach the next level (50..1000000)."
+        },
+        "level": {
+          "type": "number",
+          "description": "Current user level (1..999)."
+        },
+        "completedCount": {
+          "type": "number",
+          "description": "Total completed activity cards (0..100000)."
+        },
+        "categoryCounts": {
+          "type": "object",
+          "description": "Map of category names to number of completed/explored cards for badge unlocks."
+        },
+        "streakDays": {
+          "type": "number",
+          "description": "Consecutive active days count (0..10000)."
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "ISO date YYYY-MM-DD of the user's last recorded activity."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "email",
+        "location",
+        "theme",
+        "xp",
+        "maxXp",
+        "level",
+        "completedCount",
+        "categoryCounts",
+        "streakDays",
+        "lastActiveDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedCard": {
+      "title": "SavedCard",
+      "description": "A bookmarked or completed discovery card saved inside a user's personal collection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the owning user."
+        },
+        "cardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique sanitized identifier matching the document ID."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Kitap", "Film", "Dizi", "Satranç", "Yemek", "Spor", "Sudoku", "Örgü"],
+          "maxLength": 32,
+          "description": "Primary discovery category."
+        },
+        "subCategory": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Subcategory of the card."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Card headline."
+        },
+        "duration": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Estimated activity duration label."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Front-face short summary."
+        },
+        "backSummary": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Back-face detailed overview, instructions, or recipe."
+        },
+        "poster": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional cover/thumbnail URL."
+        },
+        "isFavorite": {
+          "type": "boolean",
+          "description": "Whether the card is bookmarked in Favorites."
+        },
+        "isCompleted": {
+          "type": "boolean",
+          "description": "Whether the user completed this card activity."
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO timestamp string when completed, or empty string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when first saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "cardId",
+        "category",
+        "subCategory",
+        "title",
+        "duration",
+        "summary",
+        "backSummary",
+        "poster",
+        "isFavorite",
+        "isCompleted",
+        "completedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile, theme preference, XP/level progress, and category counters."
+    },
+    "/users/{userId}/savedCards/{cardId}": {
+      "schema": { "$ref": "#/entities/SavedCard" },
+      "description": "Subcollection of a user's favorited and completed BOŞLUK activity cards."
+    }
+  }
+}

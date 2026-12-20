@@ -1,0 +1,219 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==========================================
+    // Global Hardened Primitives
+    // ==========================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTheme(theme) {
+      return theme is string && theme.size() <= 32 && theme in ['Gece Moru', 'Orijinal Krem', 'Siber Mavi'];
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat.size() <= 32 && cat in ['Kitap', 'Film', 'Dizi', 'Satranç', 'Yemek', 'Spor', 'Sudoku', 'Örgü'];
+    }
+
+    function isValidCategoryCounts(counts) {
+      return counts is map
+        && counts.keys().hasOnly(['Kitap', 'Film', 'Dizi', 'Satranç', 'Yemek', 'Spor', 'Sudoku', 'Örgü'])
+        && (!('Kitap' in counts) || (counts.Kitap is number && counts.Kitap >= 0 && counts.Kitap <= 10000))
+        && (!('Film' in counts) || (counts.Film is number && counts.Film >= 0 && counts.Film <= 10000))
+        && (!('Dizi' in counts) || (counts.Dizi is number && counts.Dizi >= 0 && counts.Dizi <= 10000))
+        && (!('Satranç' in counts) || (counts['Satranç'] is number && counts['Satranç'] >= 0 && counts['Satranç'] <= 10000))
+        && (!('Yemek' in counts) || (counts.Yemek is number && counts.Yemek >= 0 && counts.Yemek <= 10000))
+        && (!('Spor' in counts) || (counts.Spor is number && counts.Spor >= 0 && counts.Spor <= 10000))
+        && (!('Sudoku' in counts) || (counts.Sudoku is number && counts.Sudoku >= 0 && counts.Sudoku <= 10000))
+        && (!('Örgü' in counts) || (counts['Örgü'] is number && counts['Örgü'] >= 0 && counts['Örgü'] <= 10000));
+    }
+
+    // ==========================================
+    // Validation Blueprint: UserProfile
+    // ==========================================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'username', 'email', 'location', 'theme',
+          'xp', 'maxXp', 'level', 'completedCount',
+          'categoryCounts', 'streakDays', 'lastActiveDate',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'email', 'location', 'theme',
+          'xp', 'maxXp', 'level', 'completedCount',
+          'categoryCounts', 'streakDays', 'lastActiveDate',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 40
+        && data.email is string && data.email.size() <= 120
+        && data.location is string && data.location.size() <= 80
+        && isValidTheme(data.theme)
+        && data.xp is number && data.xp >= 0 && data.xp <= 1000000
+        && data.maxXp is number && data.maxXp >= 50 && data.maxXp <= 1000000
+        && data.level is number && data.level >= 1 && data.level <= 999
+        && data.completedCount is number && data.completedCount >= 0 && data.completedCount <= 100000
+        && isValidCategoryCounts(data.categoryCounts)
+        && data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 10000
+        && data.lastActiveDate is string && data.lastActiveDate.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ==========================================
+    // Validation Blueprint: SavedCard
+    // ==========================================
+    function isValidSavedCard(data, userId, cardId) {
+      return data.keys().hasAll([
+          'ownerId', 'cardId', 'category', 'subCategory', 'title',
+          'duration', 'summary', 'backSummary', 'poster',
+          'isFavorite', 'isCompleted', 'completedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'cardId', 'category', 'subCategory', 'title',
+          'duration', 'summary', 'backSummary', 'poster',
+          'isFavorite', 'isCompleted', 'completedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.cardId)
+        && data.cardId == cardId
+        && isValidCategory(data.category)
+        && data.subCategory is string && data.subCategory.size() >= 1 && data.subCategory.size() <= 60
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.duration is string && data.duration.size() >= 1 && data.duration.size() <= 40
+        && data.summary is string && data.summary.size() <= 400
+        && data.backSummary is string && data.backSummary.size() <= 4000
+        && data.poster is string && data.poster.size() <= 500
+        && data.isFavorite is bool
+        && data.isCompleted is bool
+        && data.completedAt is string && data.completedAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ==========================================
+    // Collection: /users/{userId} (PII Isolated)
+    // ==========================================
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Profile details edit
+          incoming().diff(existing()).affectedKeys().hasOnly(['username', 'location', 'updatedAt']) ||
+          // Action 2: Theme preference switch
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt']) ||
+          // Action 3: Gamification progress update (XP, level, badges counters, streak)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'xp', 'maxXp', 'level', 'completedCount', 'categoryCounts', 'streakDays', 'lastActiveDate', 'updatedAt'
+            ])
+            && incoming().completedCount >= existing().completedCount
+            && incoming().level >= existing().level
+          )
+        );
+
+      allow delete: if false;
+
+      // ==========================================
+      // Subcollection: /users/{userId}/savedCards/{cardId}
+      // ==========================================
+      match /savedCards/{cardId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(cardId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow list: if isSignedIn()
+          && isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(cardId)
+          && isOwner(userId)
+          && isValidSavedCard(incoming(), userId, cardId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(cardId)
+          && isOwner(userId)
+          && isValidSavedCard(incoming(), userId, cardId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().cardId == existing().cardId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            // Action 1: Toggle bookmark favorite (does not touch completion state)
+            incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAt']) ||
+            // Action 2: Mark activity completed (terminal lock: cannot revert completed -> incomplete)
+            (
+              existing().isCompleted == false
+              && incoming().isCompleted == true
+              && incoming().completedAt.size() > 0
+              && incoming().diff(existing()).affectedKeys().hasOnly(['isCompleted', 'completedAt', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(cardId)
+          && isOwner(userId)
+          && existing().isCompleted == false
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+  }
+}

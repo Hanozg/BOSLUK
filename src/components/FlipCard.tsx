@@ -1,0 +1,453 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Bookmark,
+  Check,
+  CheckCircle2,
+  Clock,
+  Lightbulb,
+  Pause,
+  Play,
+  RotateCcw,
+  RotateCw,
+} from 'lucide-react';
+import type { ActivityCard, SavedCardRecord } from '../types/bosluk';
+import { CardArtwork } from './CardArtwork';
+
+interface FlipCardProps {
+  card: ActivityCard;
+  isFlipped: boolean;
+  onToggleFlip: () => void;
+  savedRecord?: SavedCardRecord;
+  onToggleFavorite: (card: ActivityCard) => void;
+  onCompleteCard: (card: ActivityCard) => void;
+  busyAction?: boolean;
+}
+
+function formatClock(totalSeconds: number): string {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export const FlipCard: React.FC<FlipCardProps> = ({
+  card,
+  isFlipped,
+  onToggleFlip,
+  savedRecord,
+  onToggleFavorite,
+  onCompleteCard,
+  busyAction = false,
+}) => {
+  const [checkedIngredients, setCheckedIngredients] = useState<Record<number, boolean>>({});
+  const [revealedHints, setRevealedHints] = useState(0);
+  const [remainingSec, setRemainingSec] = useState<number>(card.timerSeconds || 0);
+  const [timerRunning, setTimerRunning] = useState(false);
+
+  // Reset interactive back-face utilities whenever the displayed card changes
+  useEffect(() => {
+    setCheckedIngredients({});
+    setRevealedHints(0);
+    setRemainingSec(card.timerSeconds || 0);
+    setTimerRunning(false);
+  }, [card.id, card.timerSeconds]);
+
+  useEffect(() => {
+    if (!timerRunning || remainingSec <= 0) return;
+    const interval = window.setInterval(() => {
+      setRemainingSec((prev) => {
+        if (prev <= 1) {
+          setTimerRunning(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [timerRunning, remainingSec]);
+
+  const isFavorite = Boolean(savedRecord?.isFavorite);
+  const isCompleted = Boolean(savedRecord?.isCompleted);
+  const checkedCount = Object.values(checkedIngredients).filter(Boolean).length;
+
+  return (
+    <div className="w-full">
+      {/* 3D Flip Stage */}
+      <div className="flip-scene w-full h-[470px] sm:h-[500px]">
+        <div className={`flip-card-inner ${isFlipped ? 'is-flipped' : ''}`}>
+          {/* FRONT FACE */}
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label={`${card.title} kartının detaylarını görmek için çevir`}
+            onClick={onToggleFlip}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onToggleFlip();
+              }
+            }}
+            className="flip-face rounded-2xl border p-5 sm:p-6 flex flex-col justify-between cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: isCompleted ? 'var(--success)' : 'var(--border-hairline)',
+              boxShadow: 'var(--card-shadow)',
+              outlineColor: 'var(--accent)',
+            }}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-3 mb-4 text-xs" style={{ color: 'var(--text-muted)' }}>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-semibold" style={{ color: 'var(--accent)' }}>
+                    {card.category}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="truncate">{card.subCategory}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-num shrink-0">{card.duration}</span>
+                </div>
+                {isCompleted && (
+                  <span
+                    className="inline-flex items-center gap-1 font-semibold shrink-0"
+                    style={{ color: 'var(--success)' }}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Tamamlandı
+                  </span>
+                )}
+              </div>
+
+              <CardArtwork card={card} />
+
+              <div className="mt-5">
+                <h2
+                  className="font-display text-xl sm:text-2xl font-bold leading-snug mb-2"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {card.title}
+                </h2>
+                <p
+                  className="text-sm sm:text-[15px] leading-relaxed line-clamp-3"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {card.summary}
+                </p>
+              </div>
+            </div>
+
+            <div
+              className="pt-4 mt-4 border-t flex items-center justify-between text-xs"
+              style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-muted)' }}
+            >
+              <span className="truncate">{card.metaNote || 'Boşluk Kart Destesi'}</span>
+              <span
+                className="inline-flex items-center gap-1.5 font-semibold shrink-0 ml-3"
+                style={{ color: 'var(--accent)' }}
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                Detay için çevir
+              </span>
+            </div>
+          </div>
+
+          {/* BACK FACE */}
+          <div
+            className="flip-face flip-face-back rounded-2xl border p-5 sm:p-6 flex flex-col justify-between"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-strong)',
+              boxShadow: 'var(--card-shadow)',
+            }}
+          >
+            {/* Header */}
+            <div
+              className="flex items-start justify-between gap-3 pb-3 border-b"
+              style={{ borderColor: 'var(--border-hairline)' }}
+            >
+              <div className="min-w-0">
+                <p className="text-xs mb-1" style={{ color: 'var(--accent)' }}>
+                  Arka Yüz · {card.category} / {card.subCategory}
+                </p>
+                <h3
+                  className="font-display text-lg font-bold leading-snug truncate"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {card.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={onToggleFlip}
+                className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap border transition-colors"
+                style={{
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                Ön Yüz
+              </button>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto bosluk-scroll py-4 space-y-5 pr-1">
+              <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                {card.backSummary}
+              </p>
+
+              {/* Built-in Activity Timer (Spor / Kitap / Sudoku / Yemek / Satranç / Örgü) */}
+              {card.timerSeconds && card.timerSeconds > 0 && (
+                <div
+                  className="rounded-xl p-3.5 border flex flex-wrap items-center justify-between gap-3"
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    borderColor: 'var(--border-hairline)',
+                  }}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Clock className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
+                    <div>
+                      <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                        Aktivite Sayacı
+                      </p>
+                      <p
+                        className="font-mono-num text-lg font-semibold leading-tight"
+                        style={{
+                          color: remainingSec === 0 ? 'var(--success)' : 'var(--text-primary)',
+                        }}
+                      >
+                        {remainingSec === 0 ? 'Tamamlandı!' : formatClock(remainingSec)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setTimerRunning((r) => !r);
+                      }}
+                      className="min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      style={{
+                        backgroundColor: 'var(--accent)',
+                        color: 'var(--accent-contrast)',
+                      }}
+                    >
+                      {timerRunning ? (
+                        <>
+                          <Pause className="w-3.5 h-3.5" />
+                          Duraklat
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-3.5 h-3.5" />
+                          Başlat
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Sayacı sıfırla"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setTimerRunning(false);
+                        setRemainingSec(card.timerSeconds || 0);
+                      }}
+                      className="min-h-[40px] min-w-[40px] rounded-lg inline-flex items-center justify-center cursor-pointer border"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-hairline)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Checkable Ingredients / Materials List */}
+              {card.ingredients && card.ingredients.length > 0 && (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                      Malzemeler
+                    </h4>
+                    <span className="font-mono-num text-xs" style={{ color: 'var(--text-muted)' }}>
+                      {checkedCount}/{card.ingredients.length} hazır
+                    </span>
+                  </div>
+                  <ul className="space-y-1.5">
+                    {card.ingredients.map((item, idx) => {
+                      const checked = Boolean(checkedIngredients[idx]);
+                      return (
+                        <li key={`${card.id}-ing-${idx}`}>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setCheckedIngredients((prev) => ({
+                                ...prev,
+                                [idx]: !prev[idx],
+                              }));
+                            }}
+                            className="w-full text-left flex items-start gap-2.5 py-1.5 px-2 rounded-lg text-sm transition-colors cursor-pointer"
+                            style={{
+                              backgroundColor: checked ? 'var(--accent-soft)' : 'transparent',
+                              color: checked ? 'var(--text-muted)' : 'var(--text-secondary)',
+                            }}
+                          >
+                            <span
+                              className="mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0"
+                              style={{
+                                borderColor: checked ? 'var(--accent)' : 'var(--border-hairline)',
+                                backgroundColor: checked ? 'var(--accent)' : 'transparent',
+                                color: 'var(--accent-contrast)',
+                              }}
+                            >
+                              {checked && <Check className="w-3 h-3" />}
+                            </span>
+                            <span className={checked ? 'line-through' : ''}>{item}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+
+              {/* Numbered Steps */}
+              {card.steps && card.steps.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>
+                    Adım Adım Rehber
+                  </h4>
+                  <ol className="space-y-2">
+                    {card.steps.map((step, idx) => (
+                      <li
+                        key={`${card.id}-step-${idx}`}
+                        className="flex items-start gap-2.5 text-sm leading-relaxed"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        <span
+                          className="font-mono-num text-xs font-semibold mt-0.5 shrink-0"
+                          style={{ color: 'var(--accent)' }}
+                        >
+                          {String(idx + 1).padStart(2, '0')}.
+                        </span>
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
+              {/* Progressive Hints for Sudoku & Chess */}
+              {card.hints && card.hints.length > 0 && (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                      Kademeli İpuçları
+                    </h4>
+                    {revealedHints < card.hints.length && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setRevealedHints((n) => Math.min(card.hints!.length, n + 1));
+                        }}
+                        className="text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        style={{ color: 'var(--accent)' }}
+                      >
+                        <Lightbulb className="w-3.5 h-3.5" />
+                        İpucu Göster ({revealedHints}/{card.hints.length})
+                      </button>
+                    )}
+                  </div>
+                  {revealedHints === 0 ? (
+                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                      Takıldığında yukarıdan adım adım ipucu açabilirsin.
+                    </p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {card.hints.slice(0, revealedHints).map((hint, idx) => (
+                        <li
+                          key={`${card.id}-hint-${idx}`}
+                          className="text-sm rounded-lg p-2.5 border"
+                          style={{
+                            backgroundColor: 'var(--bg-subtle)',
+                            borderColor: 'var(--border-hairline)',
+                            color: 'var(--text-secondary)',
+                          }}
+                        >
+                          {hint}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Footer hint */}
+            <div
+              className="pt-3 border-t flex items-center justify-between text-xs"
+              style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-muted)' }}
+            >
+              <span>{card.metaNote || card.duration}</span>
+              <span className="font-mono-num">Boşluk Tuşu: Çevir</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Primary Action Dock below the card */}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={onToggleFlip}
+          className="min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 border cursor-pointer whitespace-nowrap transition-colors"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
+            color: 'var(--text-primary)',
+          }}
+        >
+          <RotateCw className="w-4 h-4" />
+          {isFlipped ? 'Ön Yüze Dön' : 'Kartı Çevir'}
+        </button>
+
+        <button
+          type="button"
+          disabled={busyAction}
+          onClick={() => onToggleFavorite(card)}
+          className="min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 border cursor-pointer whitespace-nowrap transition-colors disabled:opacity-60"
+          style={{
+            backgroundColor: isFavorite ? 'var(--accent-soft)' : 'var(--bg-surface)',
+            borderColor: isFavorite ? 'var(--accent)' : 'var(--border-hairline)',
+            color: isFavorite ? 'var(--accent)' : 'var(--text-primary)',
+          }}
+        >
+          <Bookmark className={`w-4 h-4 ${isFavorite ? 'fill-current' : ''}`} />
+          {isFavorite ? 'Favorilerde' : 'Favorilere Ekle'}
+        </button>
+
+        <button
+          type="button"
+          disabled={isCompleted || busyAction}
+          onClick={() => onCompleteCard(card)}
+          className="min-h-[44px] flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-opacity disabled:cursor-default"
+          style={{
+            backgroundColor: isCompleted ? 'var(--bg-subtle)' : 'var(--accent)',
+            color: isCompleted ? 'var(--success)' : 'var(--accent-contrast)',
+            border: isCompleted ? '1px solid var(--success)' : '1px solid transparent',
+          }}
+        >
+          <CheckCircle2 className="w-4 h-4" />
+          {isCompleted ? 'Tamamlandı (+25 XP Alındı)' : 'Tamamlandı (+25 XP)'}
+        </button>
+      </div>
+    </div>
+  );
+};

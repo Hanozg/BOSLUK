@@ -1,0 +1,6 @@
+{
+  "name": "BOŞLUK — Dinamik Aktivite ve Kart Keşfi",
+  "description": "Boş zamanlarınızı değerlendirmeniz için kitap, film, dizi, yemek, satranç, spor, sudoku ve örgü kart desteleri, canlı API entegrasyonu, XP seviye sistemi ve rozetlerle etkileşimli Türkçe keşif platformu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

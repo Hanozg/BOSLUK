@@ -1,0 +1,1512 @@
+import type { ActivityCard, CategoryName } from '../types/bosluk';
+
+export interface CategoryDefinition {
+  name: CategoryName;
+  tagline: string;
+  subCategories: string[];
+  sourceType: 'api_kitap' | 'api_yemek' | 'statik';
+  accentTint: string;
+}
+
+export const CATEGORIES: CategoryDefinition[] = [
+  {
+    name: 'Kitap',
+    tagline: 'OpenLibrary canlı arşiviyle yeni dünyalar ve edebi klasikler',
+    subCategories: [
+      'Roman',
+      'Öykü',
+      'Klasikler',
+      'Polisiye',
+      'Bilim Kurgu',
+      'Fantastik',
+      'Dram',
+      'Komedi',
+      'Romantik',
+      'Macera',
+      'Tarih',
+      'Anı',
+      'Biyografi',
+      'Kişisel Gelişim',
+      'İş Dünyası',
+    ],
+    sourceType: 'api_kitap',
+    accentTint: '#A78BFA',
+  },
+  {
+    name: 'Film',
+    tagline: 'Moduna ve ayırabileceğin süreye göre seçkin sinema desteleri',
+    subCategories: [
+      'Aksiyon',
+      'Dram',
+      'Komedi',
+      'Gerilim & Gizem',
+      'Korku',
+      'Macera',
+      'Romantik',
+      'Bilim Kurgu',
+      'Fantastik',
+      'Belgesel',
+      'Animasyon',
+      'Müzikal',
+    ],
+    sourceType: 'statik',
+    accentTint: '#F472B6',
+  },
+  {
+    name: 'Dizi',
+    tagline: 'Kısa molalardan hafta sonu maratonlarına kadar dizi önerileri',
+    subCategories: [
+      'Mini Dizi',
+      'Antoloji',
+      'Gençlik',
+      'Komedi (Sitcom)',
+      'Dram',
+      'Reality Show',
+      'Prosedürel Drama',
+    ],
+    sourceType: 'statik',
+    accentTint: '#38BDF8',
+  },
+  {
+    name: 'Yemek',
+    tagline: 'TheMealDB canlı tarifleri, Türkçe malzemeler ve adım adım mutfak rehberi',
+    subCategories: ['Ana Yemek', 'Tatlılar', 'Kahvaltı', 'Vejetaryen'],
+    sourceType: 'api_yemek',
+    accentTint: '#FB923C',
+  },
+  {
+    name: 'Satranç',
+    tagline: 'Klasik açılış notasyonları, taktik fikirler ve oyun sonu teknikleri',
+    subCategories: ['Açılışlar', 'Oyun Sonu', 'Taktik Motifler'],
+    sourceType: 'statik',
+    accentTint: '#FBBF24',
+  },
+  {
+    name: 'Spor',
+    tagline: 'Evde ekipmansız HIIT, mobilite ve yerleşik antrenman kronometresi',
+    subCategories: ['Kardiyo', 'Esneme', 'Güç & Core'],
+    sourceType: 'statik',
+    accentTint: '#34D399',
+  },
+  {
+    name: 'Sudoku',
+    tagline: 'Zihin açan mantık teknikleri, kademeli ipuçları ve odak sayacı',
+    subCategories: ['Kolay', 'Orta', 'Zor'],
+    sourceType: 'statik',
+    accentTint: '#818CF8',
+  },
+  {
+    name: 'Örgü',
+    tagline: 'Kışlık berelerden amigurumi oyuncaklara adım adım el emeği tarifleri',
+    subCategories: ['Atkı ve Bere', 'Amigurumi', 'Ev Dekor'],
+    sourceType: 'statik',
+    accentTint: '#F87171',
+  },
+];
+
+export const CATEGORY_MAP: Record<CategoryName, CategoryDefinition> = CATEGORIES.reduce(
+  (acc, item) => {
+    acc[item.name] = item;
+    return acc;
+  },
+  {} as Record<CategoryName, CategoryDefinition>
+);
+
+export const STATIC_CATALOG: Partial<Record<CategoryName, Record<string, ActivityCard[]>>> = {
+  Film: {
+    Aksiyon: [
+      {
+        id: 'f_ak1',
+        category: 'Film',
+        subCategory: 'Aksiyon',
+        title: 'Mad Max: Fury Road (2015)',
+        duration: '1-2 Saat',
+        summary: 'Yüksek tempolu kıyamet sonrası takip ve sinematografi şaheseri.',
+        backSummary:
+          'Nükleer kıyamet sonrası çölde, zalim Immortan Joe’nun elinden kaçan Max ve Imperator Furiosa’nın kesintisiz bir kovalamaca etrafında örülen özgürlük mücadelesi. Pratik efektleri ve kurgusuyla modern aksiyon sinemasının zirvelerinden biridir.',
+        metaNote: 'Yönetmen: George Miller · 120 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_ak2',
+        category: 'Film',
+        subCategory: 'Aksiyon',
+        title: 'John Wick (2014)',
+        duration: '1-2 Saat',
+        summary: 'Koreografisiyle türü yeniden tanımlayan stilize intikam öyküsü.',
+        backSummary:
+          'Emekli efsanevi tetikçi John Wick, kaybettiği eşinin son yadigarı elinden alınınca yeraltı dünyasına geri döner. Keskin ışık kullanımı, uzun plan dövüş koreografileri ve kurallı suç evreniyle tek oturuşta akar.',
+        metaNote: 'Yönetmen: Chad Stahelski · 101 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_ak3',
+        category: 'Film',
+        subCategory: 'Aksiyon',
+        title: 'Baskın (The Raid: Redemption, 2011)',
+        duration: '1-2 Saat',
+        summary: 'Tek bir apartman bloğunda geçen nefes kesici dövüş aksiyonu.',
+        backSummary:
+          'Cakarta’daki bir suç baronu tarafından yönetilen 30 katlı binaya baskın düzenleyen özel tim, binada kapana kısılır. Pencak Silat dövüş sanatı merkezli ritmiyle bir an bile tempo düşmez.',
+        metaNote: 'Yönetmen: Gareth Evans · 101 dk',
+        source: 'curated',
+      },
+    ],
+    Dram: [
+      {
+        id: 'f_dr1',
+        category: 'Film',
+        subCategory: 'Dram',
+        title: 'Esaretin Bedeli (The Shawshank Redemption)',
+        duration: 'Tüm Gün!',
+        summary: 'Haksız mahkumiyet, dostluk ve sarsılmaz umut hikayesi.',
+        backSummary:
+          'İşlemediği bir cinayet yüzünden Shawshank Hapishanesi’ne gönderilen bankacı Andy Dufresne’in, yirmi yıla yayılan sabır, zeka ve özgürlük yolculuğu. Red ile kurduğu dostluk sinema tarihinin en sıcak anlatılarındandır.',
+        metaNote: 'Yönetmen: Frank Darabont · 142 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_dr2',
+        category: 'Film',
+        subCategory: 'Dram',
+        title: 'Whiplash (2014)',
+        duration: '1-2 Saat',
+        summary: 'Mükemmeliyetçilik takıntısı üzerine gerilim yüklü caz dramı.',
+        backSummary:
+          'Genç caz davulcusu Andrew, konservatuvarın acımasız şefi Terence Fletcher’ın orkestrasına seçilir. Başarı arzusu ile psikolojik sınırların çarpışmasını soluksuz bir ritimle izletir.',
+        metaNote: 'Yönetmen: Damien Chazelle · 106 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_dr3',
+        category: 'Film',
+        subCategory: 'Dram',
+        title: 'Kış Uykusu (2014)',
+        duration: 'Tüm Gün!',
+        summary: 'Kapadokya’nın karlı sessizliğinde insan ilişkileri ve vicdan hesaplaşması.',
+        backSummary:
+          'Emekli tiyatro oyuncusu Aydın’ın küçük otelinde eşi ve kız kardeşiyle kurduğu kırılgan diyaloglar üzerinden kibir, güç ve yalnızlık temalarını ince ince işleyen Altın Palmiye ödüllü başyapıt.',
+        metaNote: 'Yönetmen: Nuri Bilge Ceylan · 196 dk',
+        source: 'curated',
+      },
+    ],
+    Komedi: [
+      {
+        id: 'f_km1',
+        category: 'Film',
+        subCategory: 'Komedi',
+        title: 'The Truman Show (1998)',
+        duration: '1-2 Saat',
+        summary: 'Yaşamı baştan sona televizyon kurgusu olan bir adamın uyanışı.',
+        backSummary:
+          'Tüm hayatı 7/24 canlı yayınlanan devasa bir stüdyo kasabasında geçen Truman Burbank, gökyüzünden düşen bir spot ışığıyla gerçeğin izini sürmeye başlar. Hem güldüren hem derin düşündüren zamansız bir klasik.',
+        metaNote: 'Yönetmen: Peter Weir · 103 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_km2',
+        category: 'Film',
+        subCategory: 'Komedi',
+        title: 'Büyük Budapeşte Oteli (2014)',
+        duration: '1-2 Saat',
+        summary: 'Simetrik kadrajlar ve absürt mizahla örülü Avrupa macerası.',
+        backSummary:
+          'Efsanevi otel müdürü Gustave H. ile sadık lobi görevlisi Zero’nun, çalınan bir Rönesans tablosu ve miras kavgasının ortasında kaldığı zarif, hızlı ve renkli bir Wes Anderson masalı.',
+        metaNote: 'Yönetmen: Wes Anderson · 99 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_km3',
+        category: 'Film',
+        subCategory: 'Komedi',
+        title: 'Süt Kardeşler (1976)',
+        duration: '1-2 Saat',
+        summary: 'Gulyabani efsanesi etrafında Türk sinemasının zamansız kahkahası.',
+        backSummary:
+          'Şaban, Ramazan ve Melek Hanım’ın konağında yaşanan kimlik karışıklıkları ile Gulyabani söylentisi birleşince ortaya nesiller boyu keyifle izlenen bir durum komedisi çıkar.',
+        metaNote: 'Yönetmen: Ertem Eğilmez · 80 dk',
+        source: 'curated',
+      },
+    ],
+    'Gerilim & Gizem': [
+      {
+        id: 'f_gg1',
+        category: 'Film',
+        subCategory: 'Gerilim & Gizem',
+        title: 'Yedi (Se7en, 1995)',
+        duration: '1-2 Saat',
+        summary: 'Yedi ölümcül günah üzerine kurulu karanlık ve zeki bir polisiye.',
+        backSummary:
+          'Emekliliğine günler kalan deneyimli dedektif Somerset ile tez canlı ortağı Mills, yağmurlu bir metropolde yedi ölümcül günah temalı cinayetleri çözmek için zamana karşı yarışır.',
+        metaNote: 'Yönetmen: David Fincher · 127 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_gg2',
+        category: 'Film',
+        subCategory: 'Gerilim & Gizem',
+        title: 'Zindan Adası (Shutter Island, 2010)',
+        duration: 'Tüm Gün!',
+        summary: 'Fırtınalı bir adada kayıp hasta vakası ve sarsıcı bir gerçeklik oyunu.',
+        backSummary:
+          '1954 yılında federal ajan Teddy Daniels, akıl hastanesi olarak kullanılan izole bir adadan kaybolan bir mahkumu araştırır; ancak adadaki her ipucu kendi zihnine açılan karanlık bir kapıdır.',
+        metaNote: 'Yönetmen: Martin Scorsese · 138 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_gg3',
+        category: 'Film',
+        subCategory: 'Gerilim & Gizem',
+        title: 'Bıçaklar Çekildi (Knives Out, 2019)',
+        duration: '1-2 Saat',
+        summary: 'Modern bir Agatha Christie ruhu taşıyan kıvrak aile cinayeti gizemi.',
+        backSummary:
+          'Ünlü polisiye yazarı Harlan Thrombey’nin 85. doğum günü sonrası malikanesinde ölü bulunmasıyla, eksantrik dedektif Benoit Blanc çıkarcı aile fertlerinin sırlarını tek tek açığa çıkarır.',
+        metaNote: 'Yönetmen: Rian Johnson · 130 dk',
+        source: 'curated',
+      },
+    ],
+    Korku: [
+      {
+        id: 'f_kr1',
+        category: 'Film',
+        subCategory: 'Korku',
+        title: 'Korku Seansı (The Conjuring, 2013)',
+        duration: '1-2 Saat',
+        summary: 'Atmosferik gerilimle işlenmiş ürpertici bir çiftlik evi vakası.',
+        backSummary:
+          'Paranormal araştırmacılar Ed ve Lorraine Warren çifti, yeni taşındıkları izole çiftlik evinde karanlık bir varlık tarafından kuşatılan Perron ailesine yardım etmeye çalışır.',
+        metaNote: 'Yönetmen: James Wan · 112 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_kr2',
+        category: 'Film',
+        subCategory: 'Korku',
+        title: 'Kapan (Get Out, 2017)',
+        duration: '1-2 Saat',
+        summary: 'Sosyal hiciv ve psikolojik gerilimi ustaca harmanlayan modern klasik.',
+        backSummary:
+          'Chris, kız arkadaşının ailesiyle tanışmak için hafta sonu taşradaki evlerine gider. Başta aşırı misafirperver görünen ortam, kısa sürede tüyler ürpertici bir komploya dönüşür.',
+        metaNote: 'Yönetmen: Jordan Peele · 104 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_kr3',
+        category: 'Film',
+        subCategory: 'Korku',
+        title: 'Sessiz Bir Yer (A Quiet Place, 2018)',
+        duration: '1-2 Saat',
+        summary: 'En ufak bir fısıltının bile ölümcül olduğu hayatta kalma gerilimi.',
+        backSummary:
+          'Sese duyarlı yaratıkların istila ettiği dünyada bir aile, işaret dili ve kum patikalarla tamamen sessiz bir yaşam kurarak çocuklarını korumaya çalışır.',
+        metaNote: 'Yönetmen: John Krasinski · 90 dk',
+        source: 'curated',
+      },
+    ],
+    Macera: [
+      {
+        id: 'f_mc1',
+        category: 'Film',
+        subCategory: 'Macera',
+        title: 'Yüzüklerin Efendisi: Yüzük Kardeşliği',
+        duration: 'Tüm Gün!',
+        summary: 'Orta Dünya’nın kaderini değiştiren destansı yolculuğun başlangıcı.',
+        backSummary:
+          'Shire’ın huzurlu tepelerinden ayrılan Hobbit Frodo Baggins, Tek Yüzük’ü Hüküm Dağı’nda yok etmek için sekiz yoldaşıyla karanlık güçlere karşı unutulmaz bir serüvene atılır.',
+        metaNote: 'Yönetmen: Peter Jackson · 178 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_mc2',
+        category: 'Film',
+        subCategory: 'Macera',
+        title: 'Walter Mitty’nin Gizli Yaşamı (2013)',
+        duration: '1-2 Saat',
+        summary: 'Hayal kurmaktan vazgeçip dünyayı keşfe çıkan ilham verici yolculuk.',
+        backSummary:
+          'Life dergisinin fotoğraf arşivinde çalışan içine kapanık Walter, kayıp bir kapak karesini bulmak için İzlanda’dan Himalayalar’a uzanan gerçek bir maceraya adım atar.',
+        metaNote: 'Yönetmen: Ben Stiller · 114 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_mc3',
+        category: 'Film',
+        subCategory: 'Macera',
+        title: 'Kutsal Hazine Avcıları (1981)',
+        duration: '1-2 Saat',
+        summary: 'Arkeolog Indiana Jones’un soluksuz antik eser yarışı.',
+        backSummary:
+          '1936 yılında karizmatik arkeoloji profesörü Indiana Jones, efsanevi Ahit Sandığı’nı yanlış ellere geçmeden bulmak için Nepal’den Kahire’ye uzanan tuzaklarla dolu bir serüvene atılır.',
+        metaNote: 'Yönetmen: Steven Spielberg · 115 dk',
+        source: 'curated',
+      },
+    ],
+    Romantik: [
+      {
+        id: 'f_rm1',
+        category: 'Film',
+        subCategory: 'Romantik',
+        title: 'Aşkın 500 Günü ((500) Days of Summer)',
+        duration: '1-2 Saat',
+        summary: 'Doğrusal olmayan kurgusuyla tatlı-ekşi bir modern aşk hikayesi.',
+        backSummary:
+          'Kadere inanan mimar adayı Tom ile bağımsız ruhlu Summer’ın 500 günlük ilişkisini ileri-geri sıçramalarla anlatan, beklentiler ve gerçeklik arasındaki çizgiyi dürüstçe çizen bir yapım.',
+        metaNote: 'Yönetmen: Marc Webb · 95 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_rm2',
+        category: 'Film',
+        subCategory: 'Romantik',
+        title: 'Gün Doğmadan (Before Sunrise, 1995)',
+        duration: '1-2 Saat',
+        summary: 'Viyana sokaklarında tek bir geceye sığan unutulmaz sohbet.',
+        backSummary:
+          'Avrupa treninde tanışan Jesse ve Céline, sabah uçağından önce Viyana’da inip sabaha kadar şehri yürüyerek hayat, zaman ve aşka dair derin bir bağ kurarlar.',
+        metaNote: 'Yönetmen: Richard Linklater · 101 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_rm3',
+        category: 'Film',
+        subCategory: 'Romantik',
+        title: 'Zamanda Aşk (About Time, 2013)',
+        duration: '1-2 Saat',
+        summary: 'Her günü en anlamlı haliyle yaşamayı hatırlatan sıcacık hikaye.',
+        backSummary:
+          '21 yaşında ailesindeki erkeklerin zamanda geriye gidebildiğini öğrenen Tim, bu yeteneği önce aşkı bulmak, ardından sıradan günlerin kıymetini fark etmek için kullanır.',
+        metaNote: 'Yönetmen: Richard Curtis · 123 dk',
+        source: 'curated',
+      },
+    ],
+    'Bilim Kurgu': [
+      {
+        id: 'f_bk1',
+        category: 'Film',
+        subCategory: 'Bilim Kurgu',
+        title: 'Yıldızlararası (Interstellar, 2014)',
+        duration: 'Tüm Gün!',
+        summary: 'Solucan deliği, zaman göreliliği ve baba-kız bağının görkemli birleşimi.',
+        backSummary:
+          'Dünya’da tarımın çökmeye başladığı yakın gelecekte eski pilot Cooper, insanlığa yeni bir yuva aramak üzere Satürn yakınlarındaki bir solucan deliğinden galaksiler arası yolculuğa çıkar.',
+        metaNote: 'Yönetmen: Christopher Nolan · 169 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_bk2',
+        category: 'Film',
+        subCategory: 'Bilim Kurgu',
+        title: 'Geliş (Arrival, 2016)',
+        duration: '1-2 Saat',
+        summary: 'Dilbilim, hafıza ve zaman algısı üzerine zarif bir ilk temas filmi.',
+        backSummary:
+          'Dünyanın on iki noktasına inen gizemli uzay gemileriyle iletişim kurması için çağrılan dilbilimci Louise Banks, onların dairesel dilini çözdükçe zamanı bambaşka algılamaya başlar.',
+        metaNote: 'Yönetmen: Denis Villeneuve · 116 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_bk3',
+        category: 'Film',
+        subCategory: 'Bilim Kurgu',
+        title: 'Ex Machina (2014)',
+        duration: '1-2 Saat',
+        summary: 'İzole bir dağ laboratuvarında bilinç ve güven üzerine gerilimli test.',
+        backSummary:
+          'Genç yazılımcı Caleb, teknoloji lideri Nathan’ın inziva evine davet edilir ve insansı yapay zeka Ava’nın gerçekten bilinçli olup olmadığını anlamak için yedi günlük bir görüşme yürütür.',
+        metaNote: 'Yönetmen: Alex Garland · 108 dk',
+        source: 'curated',
+      },
+    ],
+    Fantastik: [
+      {
+        id: 'f_fn1',
+        category: 'Film',
+        subCategory: 'Fantastik',
+        title: 'Harry Potter ve Felsefe Taşı (2001)',
+        duration: 'Tüm Gün!',
+        summary: 'Hogwarts koridorlarına açılan sıcacık büyücülük başlangıcı.',
+        backSummary:
+          '11. yaş gününde büyücü olduğunu öğrenen Harry Potter, Hogwarts Cadılık ve Büyücülük Okulu’nda yeni dostluklar kurarken okulun altında saklı kadim bir sırrın peşine düşer.',
+        metaNote: 'Yönetmen: Chris Columbus · 152 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_fn2',
+        category: 'Film',
+        subCategory: 'Fantastik',
+        title: 'Pan’ın Labirenti (2006)',
+        duration: '1-2 Saat',
+        summary: 'Savaşın karanlığı ile büyülü bir yeraltı masalının kesişimi.',
+        backSummary:
+          '1944 İspanyası’nda genç Ofelia, taşra evinin bahçesindeki antik labirentte gizemli bir faunla karşılaşır ve kayıp bir krallığın prensesi olduğunu kanıtlamak için üç zorlu görevi tamamlamaya çalışır.',
+        metaNote: 'Yönetmen: Guillermo del Toro · 118 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_fn3',
+        category: 'Film',
+        subCategory: 'Fantastik',
+        title: 'Yıldız Tozu (Stardust, 2007)',
+        duration: '1-2 Saat',
+        summary: 'Düşen bir yıldızın peşinde neşeli, romantik ve masalsı serüven.',
+        backSummary:
+          'Tristan, sevdiği kıza kayan bir yıldız getirmek için büyülü duvarın ötesindeki Fırtına Diyarı’na geçer; ancak yıldızın gökyüzünden düşen genç bir kadın olduğunu görünce cadılar ve korsanlarla dolu bir macera başlar.',
+        metaNote: 'Yönetmen: Matthew Vaughn · 127 dk',
+        source: 'curated',
+      },
+    ],
+    Belgesel: [
+      {
+        id: 'f_bl1',
+        category: 'Film',
+        subCategory: 'Belgesel',
+        title: 'Gezegenimiz (Our Planet)',
+        duration: '1-2 Saat',
+        summary: 'Dünya ekosistemlerini nefes kesici çekimlerle keşfeden doğa belgeseli.',
+        backSummary:
+          'Kutuplardan derin okyanuslara, tropik ormanlardan çöllere kadar vahşi yaşamın kırılgan dengesini ve doğanın kendi kendini yenileme gücünü olağanüstü görüntülerle sunar.',
+        metaNote: 'Doğa Belgeseli · Bölüm başı 50 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_bl2',
+        category: 'Film',
+        subCategory: 'Belgesel',
+        title: 'Ahtapot Öğretmenim (My Octopus Teacher)',
+        duration: '1-2 Saat',
+        summary: 'Güney Afrika kelplerinde bir dalgıç ile ahtapotun şaşırtıcı dostluğu.',
+        backSummary:
+          'Tükenmişlik hisseden belgeselci Craig Foster, her gün buz gibi okyanusa dalarak vahşi bir ahtapotun zekasını, kamuflaj ustalığını ve yaşam döngüsünü bir yıl boyunca kayda alır.',
+        metaNote: 'Oscar Ödüllü · 85 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_bl3',
+        category: 'Film',
+        subCategory: 'Belgesel',
+        title: 'Free Solo (2018)',
+        duration: '1-2 Saat',
+        summary: 'El Capitan’ın 900 metrelik granit duvarına ipsiz tırmanış öyküsü.',
+        backSummary:
+          'Kaya tırmanışçısı Alex Honnold’un Yosemite’deki ikonik El Capitan duvarını hiçbir güvenlik ekipmanı olmadan tırmanma hazırlığını ve zihinsel odaklanmasını nefes tutarak izlersiniz.',
+        metaNote: 'Yönetmen: E. Chai Vasarhelyi & Jimmy Chin · 100 dk',
+        source: 'curated',
+      },
+    ],
+    Animasyon: [
+      {
+        id: 'f_an1',
+        category: 'Film',
+        subCategory: 'Animasyon',
+        title: 'Ruhların Kaçışı (Spirited Away, 2001)',
+        duration: '1-2 Saat',
+        summary: 'Miyazaki imzalı büyülü ruhlar diyarı ve cesaret masalı.',
+        backSummary:
+          'Yeni evlerine taşınırken gizemli bir tünelden geçen 10 yaşındaki Chihiro, ailesini kurtarmak için tanrıların ve ruhların dinlendiği görkemli hamamda çalışmak zorunda kalır.',
+        metaNote: 'Studio Ghibli · 125 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_an2',
+        category: 'Film',
+        subCategory: 'Animasyon',
+        title: 'Örümcek-Adam: Örümcek Evreninde (2018)',
+        duration: '1-2 Saat',
+        summary: 'Çizgi roman estetiğini sinemaya taşıyan dinamik çoklu evren macerası.',
+        backSummary:
+          'Brooklynli genç Miles Morales, örümcek güçlerini keşfettiği anda farklı boyutlardan gelen diğer Örümcek kahramanlarla birleşerek şehri kurtarmaya çalışır.',
+        metaNote: 'Oscar Ödüllü · 117 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_an3',
+        category: 'Film',
+        subCategory: 'Animasyon',
+        title: 'Soul (2020)',
+        duration: '1-2 Saat',
+        summary: 'Hayatın küçük kıvılcımlarını ve tutkunun anlamını sorgulayan caz yolculuğu.',
+        backSummary:
+          'Hayatının en büyük caz konserini kazanmak üzereyken ruhlar alemine düşen müzik öğretmeni Joe, henüz dünyaya inmemiş 22 numaralı ruhla birlikte yaşamanın asıl tadını keşfeder.',
+        metaNote: 'Pixar · 100 dk',
+        source: 'curated',
+      },
+    ],
+    Müzikal: [
+      {
+        id: 'f_mz1',
+        category: 'Film',
+        subCategory: 'Müzikal',
+        title: 'La La Land (2016)',
+        duration: '1-2 Saat',
+        summary: 'Los Angeles’ta hayaller, caz ve tutku dolu bir modern müzikal.',
+        backSummary:
+          'Geleneksel cazı yaşatmaya çalışan piyanist Sebastian ile oyuncu olma hayali kuran Mia’nın yıldızlar altındaki dansları, başarı ve fedakarlık arasında şekillenen hikayesini anlatır.',
+        metaNote: 'Yönetmen: Damien Chazelle · 128 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_mz2',
+        category: 'Film',
+        subCategory: 'Müzikal',
+        title: 'Sing Street (2016)',
+        duration: '1-2 Saat',
+        summary: '80’ler Dublin’inde müzik grubu kurarak özgürleşen gençlerin enerjisi.',
+        backSummary:
+          'Zorlu bir dönemde yeni okuluna alışmaya çalışan 15 yaşındaki Conor, gizemli Raphina’yı etkilemek için arkadaşlarıyla bir pop-rock grubu kurar ve klipler çekmeye başlar.',
+        metaNote: 'Yönetmen: John Carney · 106 dk',
+        source: 'curated',
+      },
+      {
+        id: 'f_mz3',
+        category: 'Film',
+        subCategory: 'Müzikal',
+        title: 'Tick, Tick... Boom! (2021)',
+        duration: '1-2 Saat',
+        summary: '30 yaşına yaklaşan bir bestecinin zamanla ve yaratıcılıkla yarışı.',
+        backSummary:
+          'Genç tiyatro bestecisi Jonathan Larson, bir lokantada garsonluk yaparken yıllardır üzerinde çalıştığı müzikalini sahneye koymak için son bir hafta içinde her şeyini ortaya koyar.',
+        metaNote: 'Yönetmen: Lin-Manuel Miranda · 115 dk',
+        source: 'curated',
+      },
+    ],
+  },
+  Dizi: {
+    'Mini Dizi': [
+      {
+        id: 'd_mn1',
+        category: 'Dizi',
+        subCategory: 'Mini Dizi',
+        title: 'Chernobyl (5 Bölüm)',
+        duration: '1-2 Saat',
+        summary: '1986 nükleer felaketinin ardındaki insan fedakarlıkları ve hakikat arayışı.',
+        backSummary:
+          'Nükleer fizikçi Valery Legasov ve ekibinin, tarihin en büyük endüstriyel felaketlerinden birini durdurmak ve örtbas edilen gerçekleri ortaya çıkarmak için verdiği nefes kesici mücadele.',
+        metaNote: 'HBO · 5 Bölüm · Bölüm başı ~60 dk',
+        source: 'curated',
+      },
+      {
+        id: 'd_mn2',
+        category: 'Dizi',
+        subCategory: 'Mini Dizi',
+        title: 'The Queen’s Gambit (7 Bölüm)',
+        duration: '1-2 Saat',
+        summary: 'Satranç tahtasında yükselen dahi Beth Harmon’ın 60’lar yolculuğu.',
+        backSummary:
+          'Yetimhanenin bodrumunda satrançla tanışan genç Beth Harmon, erkek egemen turnuva dünyasında dünya şampiyonluğuna doğru ilerlerken kendi iç savaşlarıyla da yüzleşir.',
+        metaNote: '7 Bölüm · Bölüm başı ~55 dk',
+        source: 'curated',
+      },
+      {
+        id: 'd_mn3',
+        category: 'Dizi',
+        subCategory: 'Mini Dizi',
+        title: 'Şahsiyet (12 Bölüm)',
+        duration: '1-2 Saat',
+        summary: 'Alzheimer teşhisi sonrası adalet arayışına çıkan Agâh Beyoğlu’nun öyküsü.',
+        backSummary:
+          'Emekli adliye katibi Agâh Beyoğlu, anılarını yakında unutacağını öğrenince yıllardır ertelediği bir hesaplaşmayı başlatır. Haluk Bilginer’e Uluslararası Emmy kazandıran başyapıt.',
+        metaNote: 'Yönetmen: Onur Saylak · Bölüm başı ~60 dk',
+        source: 'curated',
+      },
+    ],
+    Antoloji: [
+      {
+        id: 'd_ant1',
+        category: 'Dizi',
+        subCategory: 'Antoloji',
+        title: 'Black Mirror',
+        duration: '1-2 Saat',
+        summary: 'Her bölümde farklı bir yakın gelecek teknolojisi ve insan doğası sınavı.',
+        backSummary:
+          'Bağımsız hikayelerden oluşan bu keskin bilim kurgu antolojisi, sosyal puanlama, bellek kaydı ve dijital bilinç gibi kavramların insan psikolojisi üzerindeki etkilerini çarpıcı finallerle işler.',
+        metaNote: 'Bağımsız Bölümler · 45-70 dk',
+        source: 'curated',
+      },
+      {
+        id: 'd_ant2',
+        category: 'Dizi',
+        subCategory: 'Antoloji',
+        title: 'Love, Death & Robots',
+        duration: '15-30 Dakika',
+        summary: 'Kısa molalar için farklı animasyon stillerinde bilim kurgu ve fantezi öyküleri.',
+        backSummary:
+          '7 ila 20 dakikalık bölümleriyle her seferinde bambaşka bir sanat stüdyosunun elinden çıkan robotlar, uzay yolculukları ve kara mizah dolu kısa hikayeler.',
+        metaNote: 'Kısa Animasyon · 10-20 dk',
+        source: 'curated',
+      },
+      {
+        id: 'd_ant3',
+        category: 'Dizi',
+        subCategory: 'Antoloji',
+        title: 'Fargo',
+        duration: '1-2 Saat',
+        summary: 'Karlı Amerikan kasabalarında kara mizah ve suçun zincirleme sonuçları.',
+        backSummary:
+          'Her sezonu farklı karakterler ve yeni bir suç düğümü üzerine kurulan, sıradan insanların küçük yalanlarla nasıl devasa bir karmaşaya sürüklendiğini ustaca işleyen ödüllü seri.',
+        metaNote: 'Sezonluk Antoloji · Bölüm başı ~52 dk',
+        source: 'curated',
+      },
+    ],
+    Gençlik: [
+      {
+        id: 'd_gns1',
+        category: 'Dizi',
+        subCategory: 'Gençlik',
+        title: 'Stranger Things',
+        duration: '1-2 Saat',
+        summary: '80’ler bisiklet dostluğu, gizli deneyler ve Baş Aşağı boyutun gizemi.',
+        backSummary:
+          'Hawkins kasabasında bir arkadaşlarının ortadan kaybolmasıyla harekete geçen dört çocuk, doğaüstü güçlere sahip Eleven ile tanışır ve kasabanın altındaki karanlık sırrı keşfeder.',
+        metaNote: 'Bilim Kurgu / Gizem · ~55 dk',
+        source: 'curated',
+      },
+      {
+        id: 'd_gns2',
+        category: 'Dizi',
+        subCategory: 'Gençlik',
+        title: 'Anne with an E',
+        duration: '30-45 Dakika',
+        summary: 'Hayal gücü sınırsız Anne Shirley’nin Yeşil Çatı’da değişen hayatı.',
+        backSummary:
+          'Yanlışlıkla yaşlı bir kardeş çiftin çiftliğine gönderilen yetim Anne, keskin zekası, şiirsel konuşması ve durdurulamaz merhametiyle tüm kasabanın önyargılarını dönüştürür.',
+        metaNote: 'Dönem / Gençlik · 44 dk',
+        source: 'curated',
+      },
+      {
+        id: 'd_gns3',
+        category: 'Dizi',
+        subCategory: 'Gençlik',
+        title: 'Derry Girls',
+        duration: '15-30 Dakika',
+        summary: '90’lar Kuzey İrlanda’sında beş liselinin kahkaha dolu günlük kaosu.',
+        backSummary:
+          'Tarihi gerilimlerin gölgesinde bile kendi ergenlik dertlerini dünyanın merkezi sanan Erin ve arkadaş grubunun hızlı, sıcak ve samimi komedisi.',
+        metaNote: 'Komedi · 24 dk',
+        source: 'curated',
+      },
+    ],
+    'Komedi (Sitcom)': [
+      {
+        id: 'd_sit1',
+        category: 'Dizi',
+        subCategory: 'Komedi (Sitcom)',
+        title: 'How I Met Your Mother',
+        duration: '15-30 Dakika',
+        summary: 'New York’ta beş sıkı dostun aşk, kariyer ve macera dolu yılları.',
+        backSummary:
+          '2030 yılında Ted Mosby’nin çocuklarına anneleriyle tanışana kadar geçirdiği unutulmaz gençlik yıllarını, dostluk ritüellerini ve efsanevi anılarını anlattığı keyifli sitcom.',
+        metaNote: 'Sitcom · Bölüm başı 22 dk',
+        source: 'curated',
+      },
+      {
+        id: 'd_sit2',
+        category: 'Dizi',
+        subCategory: 'Komedi (Sitcom)',
+        title: 'Brooklyn Nine-Nine',
+        duration: '15-30 Dakika',
+        summary: '99. Bölge Karakolu’nda zeki dedektiflerin yüksek enerjili komedisi.',
+        backSummary:
+          'Çocuksu ama yetenekli dedektif Jake Peralta ile disiplinli yeni yüzbaşı Raymond Holt’un çatışması etrafında şekillenen, sıcak ekip ruhuyla anında moral yükselten polisiye sitcom.',
+        metaNote: 'Sitcom · Bölüm başı 22 dk',
+        source: 'curated',
+      },
+      {
+        id: 'd_sit3',
+        category: 'Dizi',
+        subCategory: 'Komedi (Sitcom)',
+        title: 'The Good Place',
+        duration: '15-30 Dakika',
+        summary: 'Öteki dünyaya yanlışlıkla düşen Eleanor’un etik dersleri ve sürprizleri.',
+        backSummary:
+          'Bencil bir hayat sürmüş olan Eleanor, bir sistem hatasıyla "İyi Yer"e kabul edildiğini fark edince, felsefe profesörü Chidi’den iyi bir insan olmayı öğrenmeye çalışır.',
+        metaNote: 'Felsefi Komedi · 22 dk',
+        source: 'curated',
+      },
+    ],
+    Dram: [
+      {
+        id: 'd_drm1',
+        category: 'Dizi',
+        subCategory: 'Dram',
+        title: 'Breaking Bad',
+        duration: '1-2 Saat',
+        summary: 'Lise kimya öğretmeninin adım adım karanlık bir imparatorluğa dönüşümü.',
+        backSummary:
+          'Ağır bir teşhis alan sıradan kimya öğretmeni Walter White, ailesine gelecek bırakmak amacıyla eski öğrencisi Jesse ile tehlikeli bir yola girer ve karakter dönüşümünün en keskin örneklerinden birini yaşar.',
+        metaNote: 'Suç / Dram · Bölüm başı 48 dk',
+        source: 'curated',
+      },
+      {
+        id: 'd_drm2',
+        category: 'Dizi',
+        subCategory: 'Dram',
+        title: 'Better Call Saul',
+        duration: '1-2 Saat',
+        summary: 'İyi niyetli avukat Jimmy McGill’in trajik ve ustaca kurgulanmış hikayesi.',
+        backSummary:
+          'Abisinin gölgesinden kurtulup kendi yolunu çizmeye çalışan zeki avukat Jimmy McGill’in etik sınırlarının nasıl aşındığını sabırlı ve derin bir sinema diliyle anlatır.',
+        metaNote: 'Hukuk / Dram · Bölüm başı 50 dk',
+        source: 'curated',
+      },
+      {
+        id: 'd_drm3',
+        category: 'Dizi',
+        subCategory: 'Dram',
+        title: 'Succession',
+        duration: '1-2 Saat',
+        summary: 'Küresel bir medya imparatorluğunun veliahtlık mücadelesi.',
+        backSummary:
+          'Yaşlanan medya patronu Logan Roy’un dört çocuğu, şirketin başına geçmek için hem birbirleriyle hem de kendi duygusal yaralarıyla keskin diyaloglar eşliğinde mücadele eder.',
+        metaNote: 'HBO · Bölüm başı ~60 dk',
+        source: 'curated',
+      },
+    ],
+    'Reality Show': [
+      {
+        id: 'd_rlt1',
+        category: 'Dizi',
+        subCategory: 'Reality Show',
+        title: 'Chef’s Table',
+        duration: '30-45 Dakika',
+        summary: 'Dünyanın en yenilikçi şeflerinin mutfak felsefeleri ve yaratıcı yolculukları.',
+        backSummary:
+          'Her bölümde bir şefin kişisel hikayesini, yerel malzemelere bakışını ve gastronomiyi bir sanat formuna nasıl dönüştürdüğünü sinematik bir dille ekrana taşır.',
+        metaNote: 'Gastronomi · ~48 dk',
+        source: 'curated',
+      },
+      {
+        id: 'd_rlt2',
+        category: 'Dizi',
+        subCategory: 'Reality Show',
+        title: 'The Great British Bake Off',
+        duration: '1-2 Saat',
+        summary: 'İngiliz kırlarında stressiz, sıcak ve ilham verici pastacılık yarışması.',
+        backSummary:
+          'Amatör fırıncıların çadır altında birbirine destek olarak ekmek, tart ve pasta hazırladığı; izlerken hem sakinleştiren hem mutfağa girme isteği uyandıran nadir yarışmalardan.',
+        metaNote: 'Pastacılık · ~58 dk',
+        source: 'curated',
+      },
+      {
+        id: 'd_rlt3',
+        category: 'Dizi',
+        subCategory: 'Reality Show',
+        title: 'Physical: 100',
+        duration: '1-2 Saat',
+        summary: 'Farklı branşlardan 100 sporcunun dayanıklılık ve strateji sınavı.',
+        backSummary:
+          'Güreşçilerden jimnastikçilere, itfaiyecilerden haltercilere kadar yüz katılımcı fiziksel gücün en dengeli formunu bulmak için yaratıcı parkurlarda saygı çerçevesinde yarışır.',
+        metaNote: 'Spor Yarışması · ~60 dk',
+        source: 'curated',
+      },
+    ],
+    'Prosedürel Drama': [
+      {
+        id: 'd_prs1',
+        category: 'Dizi',
+        subCategory: 'Prosedürel Drama',
+        title: 'House M.D.',
+        duration: '30-45 Dakika',
+        summary: 'Tıbbi gizemleri Sherlock Holmes mantığıyla çözen aykırı dahi doktor.',
+        backSummary:
+          'İnsan ilişkilerinde sivri dilli ama teşhis konusunda rakipsiz olan Dr. Gregory House ve ekibi, her bölümde başka doktorların çözemediği nadir vakaların peşine düşer.',
+        metaNote: 'Tıp / Gizem · 44 dk',
+        source: 'curated',
+      },
+      {
+        id: 'd_prs2',
+        category: 'Dizi',
+        subCategory: 'Prosedürel Drama',
+        title: 'The Mentalist',
+        duration: '30-45 Dakika',
+        summary: 'Keskin gözlem yeteneğiyle suçları çözen eski medyum Patrick Jane.',
+        backSummary:
+          'Beden dili ve mikro ifadeleri okumakta usta olan Patrick Jane, Kaliforniya Araştırma Bürosu’na danışmanlık yaparak hem haftalık gizemleri çözer hem de büyük düşmanı Red John’un izini sürer.',
+        metaNote: 'Polisiye · 43 dk',
+        source: 'curated',
+      },
+      {
+        id: 'd_prs3',
+        category: 'Dizi',
+        subCategory: 'Prosedürel Drama',
+        title: 'Mindhunter',
+        duration: '1-2 Saat',
+        summary: '1970’lerde FBI’ın davranış bilimi biriminin kuruluş öyküsü.',
+        backSummary:
+          'İki FBI ajanı ve bir psikolog, suçlu psikolojisini anlamak ve yeni vakaları çözmek için hapishanelerdeki ağır suçlularla derin görüşmeler yaparak profilleme yöntemini geliştirir.',
+        metaNote: 'Psikolojik Polisiye · ~55 dk',
+        source: 'curated',
+      },
+    ],
+  },
+  Satranç: {
+    Açılışlar: [
+      {
+        id: 's_ac1',
+        category: 'Satranç',
+        subCategory: 'Açılışlar',
+        title: 'İspanyol Açılışı (Ruy Lopez)',
+        duration: '15-30 Dakika',
+        summary: '1. e4 e5 2. Nf3 Nc6 3. Bb5 hamleleriyle başlayan klasik merkez savaşı.',
+        backSummary:
+          'Siyahın e5 piyonunu savunan c6 atına baskı kurarak uzun vadeli merkez üstünlüğü hedefleyen, satranç tarihinin en köklü ve güvenilir açılışıdır.',
+        steps: [
+          '1. e4 e5 — Merkez karelerini piyonlarla kontrol altına alın.',
+          '2. Nf3 Nc6 — Beyaz e5 piyonuna saldırır, siyah atla savunur.',
+          '3. Bb5 — Fil c6 atını tehdit eder; kısa rok sonrası c3-d4 merkez planı hazırlanır.',
+        ],
+        hints: [
+          'İpucu 1: 3...a6 (Morphy Savunması) karşısında 4. Ba4 ile piyon yapısını bozmadan baskıyı sürdürün.',
+          'İpucu 2: Erken rok (O-O) ve Re1 hamlesi e4 piyonunu koruyarak d4 sürüşüne zemin hazırlar.',
+        ],
+        timerSeconds: 900,
+        metaNote: 'ECO C60-C99 · Başlangıç-İleri',
+        source: 'curated',
+      },
+      {
+        id: 's_ac2',
+        category: 'Satranç',
+        subCategory: 'Açılışlar',
+        title: 'Sicilya Savunması (Najdorf Varyantı)',
+        duration: '30-45 Dakika',
+        summary: '1. e4 c5 ile simetriyi bozan keskin ve iddialı karşı saldırı düzeni.',
+        backSummary:
+          'Siyahın beraberliğe razı olmadığı, vezir kanadında yarı açık c dikeyini kullanarak dinamik karşı şans aradığı en popüler turnuva savunmasıdır.',
+        steps: [
+          '1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6',
+          '5...a6 hamlesi b5 karesini kontrol eder ve beyaz taşların b5 karesine sıçramasını engeller.',
+          'Siyah ...e5 veya ...e6 esnekliğiyle merkezi geri kazanmayı planlar.',
+        ],
+        hints: [
+          'İpucu 1: c-dikeyine kale getirip c3 atına baskı kurmak temel taktik motiftir.',
+          'İpucu 2: ...b5 ve ...Bb7 gelişimiyle e4 piyonunu doğrudan hedefleyin.',
+        ],
+        timerSeconds: 1200,
+        metaNote: 'ECO B90 · Orta-İleri',
+        source: 'curated',
+      },
+      {
+        id: 's_ac3',
+        category: 'Satranç',
+        subCategory: 'Açılışlar',
+        title: 'İtalyan Açılışı (Giuoco Piano)',
+        duration: '15-30 Dakika',
+        summary: '1. e4 e5 2. Nf3 Nc6 3. Bc4 — Doğrudan f7 karesine bakan hızlı gelişim.',
+        backSummary:
+          'Hızlı taş gelişimi, güvenli rok ve rakibin en zayıf noktası olan f7 karesi üzerinde baskı kurmak isteyenler için son derece öğretici ve esnek bir açılıştır.',
+        steps: [
+          '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5',
+          '4. c3 Nf6 5. d3 — Sakin ama güçlü merkez kontrolü (Giuoco Pianissimo).',
+          'Şah güvenliği sağlandıktan sonra Re1, Nbd2-f1-g3 manevrasıyla şah kanadına taş aktarın.',
+        ],
+        hints: [
+          'İpucu 1: Siyah 3...Nf6 oynarsa (İki At Savunması) 4. d3 ile sakin kalabilir veya 4. Ng5 ile keskinleşebilirsiniz.',
+          'İpucu 2: d3 piyonu e4’ü desteklerken c1 filinin yolunu da açık tutar.',
+        ],
+        timerSeconds: 900,
+        metaNote: 'ECO C50 · Tüm Seviyeler',
+        source: 'curated',
+      },
+    ],
+    'Oyun Sonu': [
+      {
+        id: 's_os1',
+        category: 'Satranç',
+        subCategory: 'Oyun Sonu',
+        title: 'Piyon Terfisi ve Kare Kuralı',
+        duration: '15-30 Dakika',
+        summary: 'Yalnız kalan şah ve geçer piyon yarışında anında hesaplama tekniği.',
+        backSummary:
+          'Rakip şahın terfiye koşan piyonu yakalayıp yakalayamayacağını tek tek hamle saymadan geometriyle bulmanızı sağlayan vazgeçilmez oyun sonu kuralı.',
+        steps: [
+          'Piyondan terfi karesine dikey uzaklığı ölçün ve yatayda aynı uzunlukta hayali bir kare çizin.',
+          'Hamle sırası savunan şahtaysa ve şah karenin içine girebiliyorsa piyonu yakalar.',
+          'Şah karenin dışında kalıyorsa piyon destek olmadan güvenle vezire çıkar.',
+        ],
+        hints: [
+          'İpucu 1: Piyon başlangıç karesindeyse (2. veya 7. yatay) ilk hamlede iki kare ilerleyebileceğini unutmayın; kareyi bir sıra küçük çizin.',
+          'İpucu 2: Oyun sonunda şah aktif bir saldırı taşıdır — piyonun önünde yürüyerek kritik kareleri ele geçirin.',
+        ],
+        timerSeconds: 900,
+        metaNote: 'Temel Oyun Sonu · Şah + Piyon',
+        source: 'curated',
+      },
+      {
+        id: 's_os2',
+        category: 'Satranç',
+        subCategory: 'Oyun Sonu',
+        title: 'Lucena Pozisyonu (Köprü Kurma)',
+        duration: '15-30 Dakika',
+        summary: 'Kale oyun sonlarında 7. yataydaki piyonu kazanca çeviren altın teknik.',
+        backSummary:
+          'Kale finallerinin en ünlü kazanç metodudur. Şahınız terfi karesinin önündeyken, kalenizle rakip şah çekişlerini kesen "köprü"yü kurarak piyonu vezire çıkarırsınız.',
+        steps: [
+          'Rakip şahı piyonunuzdan en az bir dikey uzak tutun (kesme tekniği).',
+          'Kalenizi 4. yataya (beyaz için) yükseltin; köprü karesini hazırlayın.',
+          'Şahınızı dışarı çıkardığınızda rakip dikeyden şah çekmeye başlar; kaleyi 4. yataydan araya kapatıp terfi edin.',
+        ],
+        hints: [
+          'İpucu 1: Önce rakip şahı 1. yataydan uzaklaştırmak için şah çekin, sonra kaleyi 4. yataya yerleştirin.',
+        ],
+        timerSeconds: 900,
+        metaNote: 'Kale Finalleri · Orta Seviye',
+        source: 'curated',
+      },
+      {
+        id: 's_os3',
+        category: 'Satranç',
+        subCategory: 'Oyun Sonu',
+        title: 'Philidor Savunması (3. Yatay Beraberliği)',
+        duration: '15-30 Dakika',
+        summary: 'Piyon geride kaldığınız kale finallerini berabere kurtarma sanatı.',
+        backSummary:
+          'Bir piyon eksik kale oyun sonunda yenilgiyi önlemenin en temiz yoludur. Kalenizi 3. yatayda tutarak rakip şahın ilerlemesini tamamen kilitlersiniz.',
+        steps: [
+          'Savunan şahı mutlaka piyonun terfi karesinde tutun.',
+          'Kalenizi kendi 3. yatayınıza (siyah için 6. yatay) yerleştirerek rakip şahın sızmasını engelleyin.',
+          'Rakip piyonunu 6. yataya sürdüğü anda kalenizi en arkaya (1. yatay) indirip sürekli şah çekin.',
+        ],
+        hints: [
+          'İpucu 1: Piyon 6. yataya sürülmeden kaleyi arkaya çekmeyin; sabırla 3. yatayda bekleyin.',
+        ],
+        timerSeconds: 900,
+        metaNote: 'Kale Finalleri · Savunma',
+        source: 'curated',
+      },
+    ],
+    'Taktik Motifler': [
+      {
+        id: 's_tk1',
+        category: 'Satranç',
+        subCategory: 'Taktik Motifler',
+        title: 'Çatal, Açmaz ve Şiş Üçlüsü',
+        duration: '15-30 Dakika',
+        summary: 'Maçların %70’ini belirleyen üç temel taktik silahın pratiği.',
+        backSummary:
+          'Özellikle at çatalları ve fil/kale açmazları, rakibin taş koordinasyonu zayıfladığında anında materyal kazandırır. Her hamleden önce "korumasız taşlar hangileri?" sorusunu sorun.',
+        steps: [
+          'Çatal: Tek taşla aynı anda iki değerli hedefe (özellikle şah + kale/vezir) saldırın.',
+          'Açmaz: Arkasında şah veya vezir bulunan bir taşı hareketsiz bırakıp piyonla üzerine yüklenin.',
+          'Şiş: Değerli taşı (şah/vezir) yerinden oynatıp arkasındaki taşı kazanın.',
+        ],
+        hints: [
+          'İpucu 1: Rakibin korumasız (gevşek) taşları her zaman taktik fırsatların işaret fişeğidir.',
+        ],
+        timerSeconds: 900,
+        metaNote: 'Taktik Antrenman · Tüm Seviyeler',
+        source: 'curated',
+      },
+      {
+        id: 's_tk2',
+        category: 'Satranç',
+        subCategory: 'Taktik Motifler',
+        title: 'Boğmaca Matı (Smothered Mate)',
+        duration: '15-30 Dakika',
+        summary: 'Vezir fedasıyla şahı kendi taşlarının arasına hapseden efsanevi mat.',
+        backSummary:
+          'Köşeye sıkışmış rakip şaha karşı çifte şah ve ardından gelen göz alıcı vezir fedası, rakibin kalesini şahın kaçış karesini tıkamaya zorlar ve at tek başına mat eder.',
+        steps: [
+          'Vezir ve atla şahın köşe karesine baskı kurun.',
+          'Atla açarak çifte şah çekip şahı köşeye (h8/a8) zorlayın.',
+          'Veziri g8/b8 karesine feda edin (Rxg8 zorunlu), ardından Nf7#/Nb7# ile mat!',
+        ],
+        hints: [
+          'İpucu 1: Rakip f7/g7/h7 piyonları kapalı ve şah köşeye yakınsa mutlaka at+vezir kombinasyonunu arayın.',
+        ],
+        timerSeconds: 600,
+        metaNote: 'Mat Kalıpları · Orta Seviye',
+        source: 'curated',
+      },
+    ],
+  },
+  Spor: {
+    Kardiyo: [
+      {
+        id: 'sp_kr1',
+        category: 'Spor',
+        subCategory: 'Kardiyo',
+        title: '20 Dakikalık Evde HIIT Antrenmanı',
+        duration: '15-30 Dakika',
+        summary: 'Ekipmansız, yüksek yoğunluklu yağ yakıcı interval programı.',
+        backSummary:
+          'Sadece vücut ağırlığınızla metabolizmayı hızlandıran 4 turluk dinamik akış. Her hareketi 45 saniye tempolu yapıp 15 saniye dinlenin; turlar arası 60 saniye nefeslenin.',
+        steps: [
+          'Isınma (3 dk): Yerinde hafif tempo koşu + kol dairesi.',
+          '1. Jumping Jacks — 45 sn çalış / 15 sn dinlen.',
+          '2. Mountain Climbers — 45 sn çalış / 15 sn dinlen.',
+          '3. Squat Jump (veya tempolu Squat) — 45 sn çalış / 15 sn dinlen.',
+          '4. High Knees — 45 sn çalış / 15 sn dinlen. (Toplam 4 Tur)',
+        ],
+        timerSeconds: 1200,
+        metaNote: 'Ekipmansız · 4 Tur · 20 Dakika',
+        source: 'curated',
+      },
+      {
+        id: 'sp_kr2',
+        category: 'Spor',
+        subCategory: 'Kardiyo',
+        title: '12 Dakikalık Sessiz Apartman Kardiyosu',
+        duration: '15-30 Dakika',
+        summary: 'Zıplamasız, eklem dostu ve komşuları rahatsız etmeyen tempolu seri.',
+        backSummary:
+          'Zıplama içermeyen ama nabzı ideal kardiyo bölgesine çıkaran akıcı hareketler. Akşam saatleri veya diz hassasiyeti olanlar için mükemmeldir.',
+        steps: [
+          '1. Hızlı Step Touch + Kol Yumrukları — 45 sn',
+          '2. Squat + Çapraz Diz Çekme — 45 sn',
+          '3. Ayakta Plank Walkout (Tırtıl Yürüyüşü) — 45 sn',
+          '4. Geri Lunge + Diz Kaldırma — 45 sn (3 Tur tekrarlayın)',
+        ],
+        timerSeconds: 720,
+        metaNote: 'Zıplamasız · 3 Tur · 12 Dakika',
+        source: 'curated',
+      },
+      {
+        id: 'sp_kr3',
+        category: 'Spor',
+        subCategory: 'Kardiyo',
+        title: '35 Dakikalık Tempolu Açık Hava Yürüyüşü',
+        duration: '30-45 Dakika',
+        summary: 'Zihni berraklaştıran, ritmik nefesli dayanıklılık yürüyüşü.',
+        backSummary:
+          'Kulaklığınızı takmadan veya sevdiğiniz bir podcast eşliğinde 5 dakika normal, 25 dakika tempolu (konuşurken hafif nefes nefese kalacak hızda) ve 5 dakika soğuma yürüyüşü.',
+        steps: [
+          '0–5. dk: Rahat tempo ile eklemleri ısıtın.',
+          '5–30. dk: Kollar 90° bükülü, adımlar kararlı ve ritmik.',
+          '30–35. dk: Nabzı yavaşça düşürüp baldır esnetmesiyle bitirin.',
+        ],
+        timerSeconds: 2100,
+        metaNote: 'Açık Hava · Düşük Etki · 35 Dakika',
+        source: 'curated',
+      },
+    ],
+    Esneme: [
+      {
+        id: 'sp_es1',
+        category: 'Spor',
+        subCategory: 'Esneme',
+        title: 'Gün Sonu Tüm Vücut Esnetme Rutini',
+        duration: '15-30 Dakika',
+        summary: 'Masa başı gerginliğini çözen ve omurgayı rahatlatan akış.',
+        backSummary:
+          'Derin burun nefesleri eşliğinde her pozda 30–45 saniye kalarak boyun, omuz, bel ve arka bacak kaslarındaki gerginliği bırakın.',
+        steps: [
+          '1. Kedi–İnek Pozu (10 yavaş tekrar) — Omurgayı dalgalandırın.',
+          '2. Çocuk Pozu (60 sn) — Kolları öne uzatıp sırtı genişletin.',
+          '3. Oturarak Hamstring Germe (Her bacak 45 sn).',
+          '4. Sırtüstü Bel Çevirme (Supine Twist — Her yön 45 sn).',
+          '5. Boyun Yan Esnetme ve Omuz Çevirme (2 dk).',
+        ],
+        timerSeconds: 900,
+        metaNote: 'Rahatlatıcı · 15 Dakika',
+        source: 'curated',
+      },
+      {
+        id: 'sp_es2',
+        category: 'Spor',
+        subCategory: 'Esneme',
+        title: 'Sabah Mobilite ve Enerji Açılışı',
+        duration: '15-30 Dakika',
+        summary: 'Uyku mahmurluğunu dağıtan 10 dakikalık eklem açma akışı.',
+        backSummary:
+          'Güne dinç başlamak için kalça fleksörleri, göğüs kafesi ve omuz eklemlerini nazikçe harekete geçiren dinamik mobilite serisi.',
+        steps: [
+          '1. Göğüs Açıcı Kol Salınımları (45 sn)',
+          '2. Dünyanın En İyi Esnemesi — World’s Greatest Stretch (Her taraf 5 tekrar)',
+          '3. Derin Squat Bekleme ve Topuk Isıtma (60 sn)',
+          '4. Aşağı Bakan Köpek — Baldır Pedallama (60 sn)',
+        ],
+        timerSeconds: 600,
+        metaNote: 'Sabah Rutini · 10 Dakika',
+        source: 'curated',
+      },
+    ],
+    'Güç & Core': [
+      {
+        id: 'sp_gc1',
+        category: 'Spor',
+        subCategory: 'Güç & Core',
+        title: '15 Dakikalık Çelik Core (Karın & Bel) Serisi',
+        duration: '15-30 Dakika',
+        summary: 'Duruşu güçlendiren ve omurgayı destekleyen dengeli core çalışması.',
+        backSummary:
+          'Sadece karın kaslarına değil, sırt ve kalça stabilitesine de odaklanan kontrollü bir seri. Hız yerine doğru form ve nefes kontrolüne odaklanın.',
+        steps: [
+          '1. Ön Plank — 45 sn (Bel çukurlaşmadan, karın sıkı)',
+          '2. Dead Bug — 12 yavaş tekrar',
+          '3. Glute Bridge (Kalça Köprüsü) — 15 tekrar',
+          '4. Yan Plank — Her taraf 30 sn',
+          '5. Bird-Dog — Her taraf 10 tekrar (Toplam 3 Tur)',
+        ],
+        timerSeconds: 900,
+        metaNote: 'Core & Duruş · 3 Tur · 15 Dakika',
+        source: 'curated',
+      },
+      {
+        id: 'sp_gc2',
+        category: 'Spor',
+        subCategory: 'Güç & Core',
+        title: 'Üst Vücut Vücut Ağırlığı Güç Rutini',
+        duration: '30-45 Dakika',
+        summary: 'Şınav varyasyonları ve dips ile dengeli üst vücut kuvveti.',
+        backSummary:
+          'Ekipman gerekmeden sadece sağlam bir sandalye ve mat ile göğüs, omuz, arka kol ve sırt kaslarını çalıştıran 3 setlik antrenman.',
+        steps: [
+          '1. Klasik veya Diz Üstü Şınav — 3 x 10-12 tekrar',
+          '2. Pike Push-up (Omuz odaklı) — 3 x 8 tekrar',
+          '3. Sandalye Triceps Dips — 3 x 12 tekrar',
+          '4. Yüzüstü Superman Sırt Kaldırma — 3 x 15 tekrar',
+        ],
+        timerSeconds: 1800,
+        metaNote: 'Kuvvet · 3 Set · 30 Dakika',
+        source: 'curated',
+      },
+    ],
+  },
+  Sudoku: {
+    Kolay: [
+      {
+        id: 'sdk_kls1',
+        category: 'Sudoku',
+        subCategory: 'Kolay',
+        title: 'Başlangıç Seviyesi 9x9 Sudoku #101',
+        duration: '15-30 Dakika',
+        summary: 'Tek haneli rakam eleme (Naked Single) mantığıyla keyifli ısınma.',
+        backSummary:
+          'Sudoku dünyasına pürüzsüz bir giriş! Her satır, sütun ve 3x3 kutuda 1’den 9’a kadar rakamlar yalnızca bir kez yer alır. En kalabalık satır ve kutulardan başlayın.',
+        steps: [
+          'En çok rakam dolu olan 3x3 kutuyu belirleyin.',
+          'Eksik olan 1 veya 2 rakam için o satır ve sütunları tarayarak kesin yeri bulun.',
+          'Tekrar eden bir rakamı (örneğin 7) tüm tahtada çapraz tarama (cross-hatching) ile yerleştirin.',
+        ],
+        hints: [
+          'İpucu 1: Aynı 3x3 şeritteki iki kutuda aynı rakam varsa, üçüncü kutudaki yeri mutlaka boş kalan tek sütun/satırdadır.',
+          'İpucu 2: Bir hücrede 8 farklı rakam zaten satır/sütun/kutuda mevcutsa kalan tek rakam kesin çözümdür.',
+          'İpucu 3: Tahmin yapmayın; her zaman mantıksal olarak %100 kesin bir sonraki hamle vardır.',
+        ],
+        timerSeconds: 900,
+        metaNote: 'Teknik: Çapraz Tarama · 15 dk',
+        source: 'curated',
+      },
+      {
+        id: 'sdk_kls2',
+        category: 'Sudoku',
+        subCategory: 'Kolay',
+        title: 'Gizli Tekil (Hidden Single) Pratiği #108',
+        duration: '15-30 Dakika',
+        summary: 'Bir kutuda yalnızca tek bir hücreye sığabilen rakamları yakalayın.',
+        backSummary:
+          'Bazen bir hücreye birden fazla rakam gelebilir gibi görünür; ancak belirli bir rakam o 3x3 kutuda sadece tek bir kareye girebilir. Bu tekniği kavramak hızınızı ikiye katlar.',
+        steps: [
+          '1’den 9’a kadar sırayla rakam seçip dokuz kutuyu hızla tarayın.',
+          'Seçtiğiniz rakam bir kutuda yalnızca tek bir boş kareye uygunsa hemen yazın.',
+          'Yeni yerleştirdiğiniz rakamın etkilediği komşu satır ve sütunları tekrar kontrol edin.',
+        ],
+        hints: [
+          'İpucu 1: En sık gördüğünüz rakamla taramaya başlamak tahtayı hızla açar.',
+          'İpucu 2: Köşe kutuları yerine orta şeritlere bakmak genellikle daha fazla gizli tekil ortaya çıkarır.',
+        ],
+        timerSeconds: 900,
+        metaNote: 'Teknik: Hidden Single · 15 dk',
+        source: 'curated',
+      },
+    ],
+    Orta: [
+      {
+        id: 'sdk_ort1',
+        category: 'Sudoku',
+        subCategory: 'Orta',
+        title: 'Aday Çiftler (Naked Pairs) Bulmacası #214',
+        duration: '30-45 Dakika',
+        summary: 'İkili aday notlarıyla (pencil marks) olasılıkları sistematik eleme.',
+        backSummary:
+          'Aynı satır, sütun veya kutuda yalnızca aynı iki rakamı (ör. {4, 7}) alabilen iki hücre bulduğunuzda, bu iki rakamı o gruptaki diğer tüm hücrelerin aday listesinden silebilirsiniz.',
+        steps: [
+          'Bir kutuda yalnızca iki olası yeri olan rakamları köşeye küçük not alın (Snyder Notasyonu).',
+          'Aynı iki rakamı paylaşan hücre çiftlerini tespit edin.',
+          'Bu iki rakamı aynı satır/sütun/kutudaki diğer adaylardan eleyin.',
+        ],
+        hints: [
+          'İpucu 1: Snyder Notasyonu (kutuda sadece 2 yeri olan rakamları not etmek) tahtayı karıştırmadan çiftleri görmenizi sağlar.',
+          'İpucu 2: Bir rakam kutu içinde tek bir satıra hizalanıyorsa (Pointing Pair), o satırın dışındaki kutulardan silinir.',
+        ],
+        timerSeconds: 1800,
+        metaNote: 'Teknik: Naked Pairs · 30 dk',
+        source: 'curated',
+      },
+    ],
+    Zor: [
+      {
+        id: 'sdk_zor1',
+        category: 'Sudoku',
+        subCategory: 'Zor',
+        title: 'Usta Seviyesi 9x9 Sudoku #404 (X-Wing)',
+        duration: '30-45 Dakika',
+        summary: 'İleri seviye X-Wing dikdörtgen stratejisiyle kilitleri çözün.',
+        backSummary:
+          'Standart eleme yöntemleri tıkandığında devreye giren en zarif ileri tekniklerden biri: İki farklı satırda belirli bir rakam yalnızca aynı iki sütunda bulunuyorsa bir X-Wing oluşur.',
+        steps: [
+          'Zorlandığınız bir rakam için tüm olası hücreleri işaretleyin.',
+          'O rakamın yalnızca 2 hücrede yer aldığı iki ayrı satır arayın.',
+          'Bu hücreler tam olarak aynı iki sütunda hizalanıyorsa, o iki sütundaki diğer tüm satırlardan bu rakamı eleyin.',
+        ],
+        hints: [
+          'İpucu 1: X-Wing hem satır bazlı hem de sütun bazlı (90° döndürülmüş) oluşabilir.',
+          'İpucu 2: Elemeden sonra mutlaka basit "Hidden Single" taramasına dönün; tek bir eleme tüm bulmacayı çözer.',
+          'İpucu 3: X-Wing bulamazsanız üç hücreli Y-Wing (XY-Wing) pivotlarını kontrol edin.',
+        ],
+        timerSeconds: 2400,
+        metaNote: 'Teknik: X-Wing · 40 dk',
+        source: 'curated',
+      },
+      {
+        id: 'sdk_zor2',
+        category: 'Sudoku',
+        subCategory: 'Zor',
+        title: 'Kılıçbalığı (Swordfish) Meydan Okuması #512',
+        duration: '1-2 Saat',
+        summary: 'X-Wing’in 3x3 genişletilmiş haliyle büyük usta seviyesi analiz.',
+        backSummary:
+          'Üç farklı satırda bir rakam yalnızca aynı üç sütunun kesişimlerinde yer alıyorsa, o üç sütunun geri kalan tüm hücrelerinden o rakamı güvenle silebilirsiniz.',
+        steps: [
+          'Her satırda 2 veya 3 adayı kalan tek bir rakama odaklanın.',
+          'Toplamda yalnızca 3 sütunu kapsayan üç satır kombinasyonu bulun.',
+          'Seçili 3 sütundaki diğer satırlardan o rakamı temizleyin.',
+        ],
+        hints: [
+          'İpucu 1: Üç satırın her birinde üç aday olması şart değildir; 2-2-2 desenli üç satır da geçerli bir Swordfish oluşturur.',
+        ],
+        timerSeconds: 2700,
+        metaNote: 'Teknik: Swordfish · 45+ dk',
+        source: 'curated',
+      },
+    ],
+  },
+  Örgü: {
+    'Atkı ve Bere': [
+      {
+        id: 'org_atk1',
+        category: 'Örgü',
+        subCategory: 'Atkı ve Bere',
+        title: 'Kolay Pirinç Örgü Kış Beresi',
+        duration: 'Tüm Gün!',
+        summary: 'Başlangıç dostu, dokulu ve sıcacık tutan klasik kış beresi.',
+        backSummary:
+          'Tekrarlayan 1 düz, 1 ters ritmi sayesinde meditasyon etkisi yaratan, esnek lastik kenarlı ve modern dokulu yumuşak bere tarifi.',
+        ingredients: [
+          '1 yumak orta kalınlıkta yün/akrilik ip (100g)',
+          '4.5 mm veya 5 mm misinalı şiş',
+          'Yün iğnesi ve ilmek işaretleyici',
+        ],
+        steps: [
+          'Şişe baş çevresine göre 80 ilmek atın ve halka şeklinde birleştirin.',
+          'İlk 5 cm boyunca 1 düz, 1 ters lastik örgü örün.',
+          'Gövdede her sırada düzlerin üzerine ters, terslerin üzerine düz örerek pirinç dokusunu oluşturun (14 cm).',
+          'Tepe kısmında her 8 ilmekte bir eksiltme yaparak 12 ilmek kalana kadar kapatın ve büzüp dikin.',
+        ],
+        timerSeconds: 1800,
+        metaNote: 'Başlangıç · Şiş Örgü',
+        source: 'curated',
+      },
+      {
+        id: 'org_atk2',
+        category: 'Örgü',
+        subCategory: 'Atkı ve Bere',
+        title: 'Selanik Örgü Yumuşacık Atkı',
+        duration: 'Tüm Gün!',
+        summary: 'Çift taraflı kabarık dokusuyla zamansız ve şık kış atkısı.',
+        backSummary:
+          'Önü ve arkası aynı güzellikte duran Selanik (Brioche/Yalancı Selanik) tekniğiyle dökümlü ve kalın bir atkı.',
+        ingredients: [
+          '2–3 yumak yumuşak merino veya bebek yünü',
+          '5 mm şiş',
+          'Makas ve yün iğnesi',
+        ],
+        steps: [
+          '32 ilmek (çift sayı) atarak başlayın.',
+          'Yalancı Selanik için: 1. sıra (2 düz, 2 ters); 2. sıra (1 düz, 2 ters, 1 düz) düzenini tekrarlayın.',
+          'Atkı yaklaşık 165–180 cm uzunluğa ulaştığında gevşek şekilde keserek bitirin.',
+        ],
+        timerSeconds: 1800,
+        metaNote: 'Orta Seviye · Çift Taraflı',
+        source: 'curated',
+      },
+    ],
+    Amigurumi: [
+      {
+        id: 'org_amg1',
+        category: 'Örgü',
+        subCategory: 'Amigurumi',
+        title: 'Amigurumi Sevimli Uyku Ayıcığı',
+        duration: 'Tüm Gün!',
+        summary: 'Sihirli halka ve sık iğneyle el yapımı minik hediye ayıcık.',
+        backSummary:
+          'Amigurumiye başlamak için en sevilen figür! Yuvarlak formlar ve temel artırma/eksiltme mantığıyla keyifle tamamlanır.',
+        ingredients: [
+          'Pamuklu amigurumi ipi (bej ve krem)',
+          '2.5 mm tığ ve boncuk elyaf',
+          '8 mm kilitli güvenlik gözü + siyah nakış ipi',
+        ],
+        steps: [
+          'Baş: Sihirli halka içine 6 sık iğne (X), sırasıyla her turda 6 artırarak 36X’e ulaşın.',
+          '6 sıra düz 36X örün, 8–9. sıralar arasına güvenlik gözlerini takın ve eksilterek elyaf doldurun.',
+          'Kulaklar (2 adet): Sihirli halka 6X, 12X, 2 sıra düz örüp başın yanlarına dikin.',
+          'Gövde, kol ve bacakları örüp parçaları simetrik şekilde birleştirin.',
+        ],
+        timerSeconds: 1800,
+        metaNote: 'Tığ İşi · Amigurumi',
+        source: 'curated',
+      },
+      {
+        id: 'org_amg2',
+        category: 'Örgü',
+        subCategory: 'Amigurumi',
+        title: 'Mini Anahtarlık Kaktüs Saksısı',
+        duration: '1-2 Saat',
+        summary: 'Tek akşamda biten, masanızı veya çantanızı süsleyen mini proje.',
+        backSummary:
+          'Kısa sürede somut bir sonuç almak isteyenler için ideal! Sadece iki renk ip ile sevimli bir saksı kaktüsü.',
+        ingredients: [
+          'Yeşil ve terracotta (kiremit) pamuk ip',
+          '2.5 mm tığ, az miktarda elyaf ve anahtarlık halkası',
+        ],
+        steps: [
+          'Saksı: Kiremit iple sihirli halka 6X → 12X → 18X, arka loptan (BLO) 5 sıra düz çıkın.',
+          'Kaktüs: Yeşil iple 6X → 12X → 18X, 6 sıra düz örüp elyaf doldurarak saksıya dikin.',
+          'Tepesine kontrast renkte minik bir çiçek (5 zincir + sık iğne) ekleyip halkayı takın.',
+        ],
+        timerSeconds: 1500,
+        metaNote: 'Hızlı Proje · 1-2 Saat',
+        source: 'curated',
+      },
+    ],
+    'Ev Dekor': [
+      {
+        id: 'org_ev1',
+        category: 'Örgü',
+        subCategory: 'Ev Dekor',
+        title: 'Hasır Dokulu Tığ İşi Bardak Altlığı (4’lü)',
+        duration: '30-45 Dakika',
+        summary: 'Koton makrome ipiyle kahve keyfine sıcak ve modern dokunuş.',
+        backSummary:
+          '30–45 dakikada 4 adet örebileceğiniz, leke tutmayan pamuk makrome ipten minimalist yuvarlak bardak altlıkları.',
+        ingredients: [
+          '1 bobin 2 mm pamuk makrome ipi',
+          '4 mm tığ ve makas',
+        ],
+        steps: [
+          'Sihirli halka içine 12 ikili trabzan yapın.',
+          '2. sırada her ilmeğe çift trabzan (24), 3. sırada 1 tek 1 çift (36) örün.',
+          'Son sırayı ters sık iğne (yengeç bacağı) tekniğiyle çevirerek tok bir kenar oluşturun.',
+        ],
+        timerSeconds: 1200,
+        metaNote: 'Hızlı Proje · 30-45 dk',
+        source: 'curated',
+      },
+    ],
+  },
+};
+
+export const OFFLINE_BOOK_FALLBACKS: Record<string, ActivityCard[]> = {
+  Roman: [
+    {
+      id: 'bk_fb_roman_1',
+      category: 'Kitap',
+      subCategory: 'Roman',
+      title: 'Kürk Mantolu Madonna — Sabahattin Ali',
+      duration: '1-2 Saat',
+      summary: 'Berlin’deki bir sergide başlayan derin bir iç yolculuk ve tutku.',
+      backSummary:
+        'Raif Efendi’nin sakin ve içine kapanık yaşamının ardında saklı kalan siyah kaplı defter, Maria Puder ile yaşadığı unutulmaz aşkı ve insan ruhunun kırılganlığını zamansız bir zarafetle anlatır.',
+      timerSeconds: 1500,
+      metaNote: 'Türk Edebiyatı · 1943',
+      source: 'curated',
+    },
+    {
+      id: 'bk_fb_roman_2',
+      category: 'Kitap',
+      subCategory: 'Roman',
+      title: 'Saatleri Ayarlama Enstitüsü — Ahmet Hamdi Tanpınar',
+      duration: 'Tüm Gün!',
+      summary: 'Doğu-Batı arasında sıkışan modernleşme üzerine benzersiz bir hiciv.',
+      backSummary:
+        'Hayri İrdal’ın çocukluğundan Halit Ayarcı ile kurduğu absürt enstitüye uzanan anıları, zaman algısı, bürokrasi ve toplum dönüşümü üzerine ince mizahlı bir başyapıt sunar.',
+      timerSeconds: 1800,
+      metaNote: 'Türk Edebiyatı · 1961',
+      source: 'curated',
+    },
+  ],
+  Klasikler: [
+    {
+      id: 'bk_fb_kl_1',
+      category: 'Kitap',
+      subCategory: 'Klasikler',
+      title: 'Suç ve Ceza — Fyodor Dostoyevski',
+      duration: 'Tüm Gün!',
+      summary: 'St. Petersburg sokaklarında vicdan, ahlak ve psikolojik gerilim.',
+      backSummary:
+        'Yoksul hukuk öğrencisi Raskolnikov’un "olağanüstü insan" teorisini sınamak için işlediği suçun ardından yaşadığı sarsıcı iç hesaplaşma, dünya edebiyatının en derin psikolojik çözümlemelerinden biridir.',
+      timerSeconds: 1800,
+      metaNote: 'Dünya Klasiği · 1866',
+      source: 'curated',
+    },
+  ],
+};
+
+export const OFFLINE_MEAL_FALLBACKS: Record<string, ActivityCard[]> = {
+  'Ana Yemek': [
+    {
+      id: 'meal_fb_1',
+      category: 'Yemek',
+      subCategory: 'Ana Yemek',
+      title: 'Fesleğenli Domates Soslu Ev Makarnası',
+      duration: '30-45 Dakika',
+      summary: 'İtalyan Mutfağı · Taze sarımsak ve zeytinyağıyla aromatik klasik.',
+      backSummary:
+        'Az malzemeyle restoran kalitesinde sonuç veren, taze domates ve fesleğen kokulu sıcak makarna tarifi.',
+      ingredients: [
+        '300 g makarna',
+        '4 olgun domates (rendelenmiş)',
+        '3 yemek kaşığı zeytinyağı',
+        '2 diş ince doğranmış sarımsak',
+        'Bir avuç taze fesleğen, tuz, karabiber ve parmesan',
+      ],
+      steps: [
+        'Büyük bir tencerede tuzlu suyu kaynatıp makarnayı paket süresinden 1 dk eksik haşlayın.',
+        'Geniş tavada zeytinyağını ısıtıp sarımsakları yakmadan 30 saniye kokusunu çıkarın.',
+        'Rendelenmiş domatesi ekleyip kısık ateşte 12 dakika yoğunlaşana kadar pişirin.',
+        'Makarnayı yarım kepçe haşlama suyuyla sosa aktarın, fesleğen ve peynirle harmanlayıp sıcak servis yapın.',
+      ],
+      timerSeconds: 1800,
+      metaNote: 'İtalyan Mutfağı · 30-45 dk',
+      source: 'curated',
+    },
+  ],
+  Tatlılar: [
+    {
+      id: 'meal_fb_2',
+      category: 'Yemek',
+      subCategory: 'Tatlılar',
+      title: 'Akışkan Kalpli Sıcak Çikolatalı Sufle',
+      duration: '15-30 Dakika',
+      summary: 'Fransız Mutfağı · Dışı hafif kabuklu, içi yoğun bitter çikolatalı.',
+      backSummary:
+        'Yalnızca 20 dakikada hazırlanan, fırından çıkar çıkmaz kaşıklanan nefis çikolatalı sufle.',
+      ingredients: [
+        '100 g bitter çikolata',
+        '50 g tereyağı',
+        '2 adet yumurta',
+        '3 yemek kaşığı toz şeker',
+        '2 yemek kaşığı un ve bir tutam tuz',
+      ],
+      steps: [
+        'Fırını 200°C’ye önceden ısıtın ve sufle kaplarını tereyağı + kakao ile kaplayın.',
+        'Bitter çikolata ve tereyağını benmari usulü eritip ılınmaya bırakın.',
+        'Yumurta ve şekeri köpük köpük olana kadar çırpın, çikolata ve elenmiş unu spatula ile karıştırın.',
+        'Kaplara paylaştırıp tam 9–10 dakika pişirin; üzeri pudra şekeriyle sıcak servis edin.',
+      ],
+      timerSeconds: 1200,
+      metaNote: 'Fransız Mutfağı · Tatlı',
+      source: 'curated',
+    },
+  ],
+};
