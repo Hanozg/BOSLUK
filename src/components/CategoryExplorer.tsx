@@ -3,12 +3,19 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Globe,
+  RefreshCw,
   Search,
   Shuffle,
   SlidersHorizontal,
+  Star,
 } from 'lucide-react';
 import { CATEGORY_MAP } from '../data/staticCatalog';
-import { fetchDeckCards } from '../services/apiServices';
+import {
+  fetchDeckCards,
+  getCachedBookRating,
+  hydrateMissingPosters,
+} from '../services/apiServices';
 import {
   DURATION_OPTIONS,
   type ActivityCard,
@@ -39,27 +46,31 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
   const catDef = CATEGORY_MAP[category];
   const [selectedSub, setSelectedSub] = useState<string>(catDef.subCategories[0]);
   const [durationFilter, setDurationFilter] = useState<DurationFilter>('Fark Etmez');
+  const [sortMode, setSortMode] = useState<'default' | 'rating'>('default');
   const [searchQuery, setSearchQuery] = useState('');
   const [rawDeck, setRawDeck] = useState<ActivityCard[]>([]);
+  const [webPage, setWebPage] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
 
-  // Sync subcategory when switching categories
   useEffect(() => {
     setSelectedSub(CATEGORY_MAP[category].subCategories[0]);
     setDurationFilter('Fark Etmez');
+    setSortMode('default');
     setSearchQuery('');
+    setWebPage(0);
   }, [category]);
 
-  // Fetch deck cards (live API or curated catalog)
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setWebPage(0);
     setCurrentIndex(0);
     setIsFlipped(false);
 
-    fetchDeckCards(category, selectedSub).then((cards) => {
+    fetchDeckCards(category, selectedSub, 0, false).then((cards) => {
       if (!active) return;
       setRawDeck(cards);
       setLoading(false);
@@ -70,10 +81,40 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
     };
   }, [category, selectedSub]);
 
-  // Working Duration Filter + Live Search Filter
+  // Automatically fetch and sync missing photos for cards in the active deck
+  useEffect(() => {
+    if (loading || rawDeck.length === 0) return;
+    const hasMissing = rawDeck.some((c) => !c.poster || c.poster.trim().length === 0);
+    if (!hasMissing) return;
+
+    return hydrateMissingPosters(rawDeck, (cardId, posterUrl) => {
+      setRawDeck((prev) =>
+        prev.map((item) => (item.id === cardId ? { ...item, poster: posterUrl } : item))
+      );
+    });
+  }, [loading, rawDeck]);
+
+  const handleFetchMoreFromWeb = async () => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    const nextPage = webPage + 1;
+    try {
+      const incoming = await fetchDeckCards(category, selectedSub, nextPage, true);
+      setRawDeck((prev) => {
+        const seen = new Set(prev.map((c) => c.id));
+        const uniqueNew = incoming.filter((c) => !seen.has(c.id));
+        if (uniqueNew.length === 0) return prev;
+        return [...prev, ...uniqueNew];
+      });
+      setWebPage(nextPage);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
   const filteredDeck = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return rawDeck.filter((card) => {
+    const list = rawDeck.filter((card) => {
       const durationMatch =
         durationFilter === 'Fark Etmez' || card.duration === durationFilter;
       const searchMatch =
@@ -82,17 +123,39 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
         card.summary.toLowerCase().includes(q);
       return durationMatch && searchMatch;
     });
-  }, [rawDeck, durationFilter, searchQuery]);
 
-  // Clamp index on filter changes
+    if (sortMode === 'rating') {
+      const normalizeScore = (c: ActivityCard): number => {
+        const val = c.rating ?? getCachedBookRating(c.id);
+        if (val !== undefined) {
+          const scale = c.rating !== undefined ? c.ratingScale || 10 : 5;
+          return (val / scale) * 10;
+        }
+        return -1;
+      };
+      return [...list].sort((a, b) => {
+        const sa = normalizeScore(a);
+        const sb = normalizeScore(b);
+        if (sa !== sb) return sb - sa;
+        if (a.chartRank !== undefined && b.chartRank !== undefined) {
+          return a.chartRank - b.chartRank;
+        }
+        if (a.chartRank !== undefined) return -1;
+        if (b.chartRank !== undefined) return 1;
+        return 0;
+      });
+    }
+
+    return list;
+  }, [rawDeck, durationFilter, searchQuery, sortMode]);
+
   useEffect(() => {
     setCurrentIndex(0);
     setIsFlipped(false);
-  }, [durationFilter, searchQuery]);
+  }, [durationFilter, searchQuery, sortMode]);
 
   const currentCard = filteredDeck[currentIndex] || null;
 
-  // Keyboard navigation (Left/Right arrows & Space to flip)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -157,12 +220,27 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
               </h1>
             </div>
             <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--text-muted)' }}>
-              {catDef.tagline}
+              {catDef.tagline} · Kaynak: {catDef.webSourceName}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleFetchMoreFromWeb()}
+            disabled={loading || loadingMore}
+            className="min-h-[42px] px-4 py-2 rounded-xl border text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap disabled:opacity-50"
+            style={{
+              backgroundColor: 'var(--accent-soft)',
+              borderColor: 'var(--accent)',
+              color: 'var(--accent)',
+            }}
+          >
+            <RefreshCw className={`w-4 h-4 ${loadingMore ? 'animate-spin' : ''}`} />
+            {loadingMore ? 'Web’den Çekiliyor...' : 'Web’den Yeni Çek'}
+          </button>
+
           <button
             type="button"
             onClick={handleShuffle}
@@ -175,7 +253,7 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
             }}
           >
             <Shuffle className="w-4 h-4" />
-            Desteyi Karıştır
+            Karıştır
           </button>
         </div>
       </div>
@@ -190,7 +268,6 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
             borderColor: 'var(--border-hairline)',
           }}
         >
-          {/* Search within deck */}
           <div>
             <label
               htmlFor="deck-search"
@@ -209,7 +286,7 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Başlık veya anahtar kelime..."
+                placeholder="Başlık, yazar veya anahtar kelime..."
                 className="w-full min-h-[42px] pl-10 pr-3.5 py-2 rounded-xl border text-sm focus:outline-none"
                 style={{
                   backgroundColor: 'var(--bg-input)',
@@ -220,7 +297,6 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
             </div>
           </div>
 
-          {/* Subcategory Selector */}
           <div>
             <div className="flex items-center justify-between mb-2.5">
               <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
@@ -252,7 +328,6 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
             </div>
           </div>
 
-          {/* Working Duration Filter */}
           <div>
             <div className="flex items-center gap-1.5 mb-2.5">
               <SlidersHorizontal className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
@@ -281,18 +356,64 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
               })}
             </div>
           </div>
+
+          {/* Sort Mode Selector (Recommended vs Highest Score) */}
+          <div>
+            <div className="flex items-center gap-1.5 mb-2.5">
+              <Star className="w-3.5 h-3.5 text-amber-500" />
+              <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+                Sıralama
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { id: 'default', label: 'Önerilen' },
+                  { id: 'rating', label: 'En Yüksek Puan' },
+                ] as const
+              ).map((opt) => {
+                const active = sortMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSortMode(opt.id)}
+                    className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer whitespace-nowrap transition-colors"
+                    style={{
+                      backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                      borderColor: active ? 'var(--accent)' : 'var(--border-hairline)',
+                      color: active ? 'var(--accent)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Live Web Source Info */}
+          <div
+            className="pt-4 border-t flex items-center justify-between text-xs"
+            style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-muted)' }}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Globe className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+              {catDef.webSourceName}
+            </span>
+            <span className="font-mono-num">{rawDeck.length} kart yüklü</span>
+          </div>
         </aside>
 
         {/* Right Focal Card Stage */}
         <section className="lg:col-span-8 space-y-4">
-          {/* Deck Header Strip */}
           <div className="flex items-center justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
             <span>
               {selectedSub} · {durationFilter}
             </span>
             <span className="font-mono-num">
               {loading
-                ? 'Yükleniyor...'
+                ? 'Web’den taze kapaklar ve içerikler çekiliyor...'
                 : filteredDeck.length > 0
                 ? `Kart ${currentIndex + 1} / ${filteredDeck.length}`
                 : '0 kart eşleşti'}
@@ -308,8 +429,8 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
               }}
             >
               <div className="space-y-4">
-                <div className="h-4 w-44 rounded" style={{ backgroundColor: 'var(--bg-subtle)' }} />
-                <div className="h-52 w-full rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }} />
+                <div className="h-4 w-48 rounded" style={{ backgroundColor: 'var(--bg-subtle)' }} />
+                <div className="h-56 w-full rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }} />
                 <div className="h-7 w-2/3 rounded" style={{ backgroundColor: 'var(--bg-subtle)' }} />
                 <div className="h-4 w-full rounded" style={{ backgroundColor: 'var(--bg-subtle)' }} />
               </div>
@@ -380,26 +501,9 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
                   Önceki Kart
                 </button>
 
-                {/* Progress dots / counter */}
-                <div className="hidden sm:flex items-center gap-1.5">
-                  {filteredDeck.map((c, idx) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      aria-label={`Kart ${idx + 1}`}
-                      onClick={() => {
-                        setIsFlipped(false);
-                        setCurrentIndex(idx);
-                      }}
-                      className="h-2 rounded-full transition-all cursor-pointer"
-                      style={{
-                        width: idx === currentIndex ? '22px' : '8px',
-                        backgroundColor:
-                          idx === currentIndex ? 'var(--accent)' : 'var(--border-hairline)',
-                      }}
-                    />
-                  ))}
-                </div>
+                <span className="font-mono-num text-xs" style={{ color: 'var(--text-muted)' }}>
+                  {currentIndex + 1} / {filteredDeck.length}
+                </span>
 
                 <button
                   type="button"
@@ -419,6 +523,79 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
+
+              {/* Visual Cover Strip (Quick-Jump Gallery of Loaded Covers) */}
+              {filteredDeck.length > 1 && (
+                <div className="pt-2 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
+                    <span className="font-semibold">Destedeki Kapaklar ({filteredDeck.length})</span>
+                    <span>Doğrudan atlamak için bir kapağa tıkla</span>
+                  </div>
+                  <div className="flex items-stretch gap-2.5 overflow-x-auto pb-2 bosluk-scroll">
+                    {filteredDeck.map((c, idx) => {
+                      const active = idx === currentIndex;
+                      const thumbRating = c.rating ?? getCachedBookRating(c.id);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            setIsFlipped(false);
+                            setCurrentIndex(idx);
+                          }}
+                          className="shrink-0 w-24 rounded-xl border overflow-hidden text-left cursor-pointer transition-transform hover:-translate-y-0.5"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: active ? 'var(--accent)' : 'var(--border-hairline)',
+                            boxShadow: active ? '0 0 0 1px var(--accent)' : 'none',
+                          }}
+                        >
+                          <div
+                            className="relative w-full h-24 overflow-hidden flex items-center justify-center"
+                            style={{ backgroundColor: 'var(--bg-subtle)' }}
+                          >
+                            {thumbRating !== undefined ? (
+                              <span
+                                className="absolute top-1.5 right-1.5 z-10 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold font-mono-num text-white backdrop-blur-sm"
+                                style={{ backgroundColor: 'rgba(12, 12, 16, 0.78)' }}
+                              >
+                                <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                                {thumbRating.toFixed(1)}
+                              </span>
+                            ) : c.chartRank !== undefined ? (
+                              <span
+                                className="absolute top-1.5 right-1.5 z-10 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold font-mono-num text-amber-300 backdrop-blur-sm"
+                                style={{ backgroundColor: 'rgba(12, 12, 16, 0.78)' }}
+                              >
+                                #{c.chartRank}
+                              </span>
+                            ) : null}
+                            {c.poster ? (
+                              <img
+                                src={c.poster}
+                                alt={c.title}
+                                referrerPolicy="no-referrer"
+                                loading="lazy"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span style={{ color: 'var(--accent)' }}>
+                                <CategoryIcon category={c.category} className="w-5 h-5" />
+                              </span>
+                            )}
+                          </div>
+                          <p
+                            className="px-2 py-1.5 text-[11px] font-medium truncate"
+                            style={{ color: active ? 'var(--accent)' : 'var(--text-secondary)' }}
+                          >
+                            {c.title}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </>
           )}
         </section>

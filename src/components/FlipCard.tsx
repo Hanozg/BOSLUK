@@ -4,14 +4,18 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Gamepad2,
   Lightbulb,
   Pause,
   Play,
   RotateCcw,
   RotateCw,
+  Star,
 } from 'lucide-react';
+import { getCachedBookRating } from '../services/apiServices';
 import type { ActivityCard, SavedCardRecord } from '../types/bosluk';
 import { CardArtwork } from './CardArtwork';
+import { MiniGameChallenge } from './MiniGameChallenge';
 
 interface FlipCardProps {
   card: ActivityCard;
@@ -42,6 +46,9 @@ export const FlipCard: React.FC<FlipCardProps> = ({
   const [revealedHints, setRevealedHints] = useState(0);
   const [remainingSec, setRemainingSec] = useState<number>(card.timerSeconds || 0);
   const [timerRunning, setTimerRunning] = useState(false);
+  const [miniGameOpen, setMiniGameOpen] = useState(false);
+
+  const hasMiniGame = card.category === 'Satranç' || card.category === 'Sudoku';
 
   // Reset interactive back-face utilities whenever the displayed card changes
   useEffect(() => {
@@ -49,6 +56,7 @@ export const FlipCard: React.FC<FlipCardProps> = ({
     setRevealedHints(0);
     setRemainingSec(card.timerSeconds || 0);
     setTimerRunning(false);
+    setMiniGameOpen(false);
   }, [card.id, card.timerSeconds]);
 
   useEffect(() => {
@@ -68,6 +76,13 @@ export const FlipCard: React.FC<FlipCardProps> = ({
   const isFavorite = Boolean(savedRecord?.isFavorite);
   const isCompleted = Boolean(savedRecord?.isCompleted);
   const checkedCount = Object.values(checkedIngredients).filter(Boolean).length;
+  const ratingVal = card.rating ?? getCachedBookRating(card.id);
+  const ratingLabel =
+    ratingVal !== undefined
+      ? `${ratingVal.toFixed(1)} ${card.ratingSource || 'Okur'}`
+      : card.chartRank !== undefined
+      ? `Top #${card.chartRank}`
+      : null;
 
   return (
     <div className="w-full">
@@ -104,6 +119,15 @@ export const FlipCard: React.FC<FlipCardProps> = ({
                   <span className="truncate">{card.subCategory}</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono-num shrink-0">{card.duration}</span>
+                  {ratingLabel && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1 font-semibold font-mono-num shrink-0 text-amber-600 dark:text-amber-400">
+                        <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                        {ratingLabel}
+                      </span>
+                    </>
+                  )}
                 </div>
                 {isCompleted && (
                   <span
@@ -164,8 +188,14 @@ export const FlipCard: React.FC<FlipCardProps> = ({
               style={{ borderColor: 'var(--border-hairline)' }}
             >
               <div className="min-w-0">
-                <p className="text-xs mb-1" style={{ color: 'var(--accent)' }}>
-                  Arka Yüz · {card.category} / {card.subCategory}
+                <p className="text-xs mb-1 flex items-center gap-2 flex-wrap" style={{ color: 'var(--accent)' }}>
+                  <span>Arka Yüz · {card.category} / {card.subCategory}</span>
+                  {ratingLabel && (
+                    <span className="inline-flex items-center gap-1 font-mono-num font-semibold text-amber-600 dark:text-amber-400">
+                      <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                      {ratingLabel}
+                    </span>
+                  )}
                 </p>
                 <h3
                   className="font-display text-lg font-bold leading-snug truncate"
@@ -433,6 +463,22 @@ export const FlipCard: React.FC<FlipCardProps> = ({
           {isFavorite ? 'Favorilerde' : 'Favorilere Ekle'}
         </button>
 
+        {hasMiniGame && (
+          <button
+            type="button"
+            onClick={() => setMiniGameOpen(true)}
+            className="min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 border cursor-pointer whitespace-nowrap transition-colors"
+            style={{
+              backgroundColor: 'var(--accent-soft)',
+              borderColor: 'var(--accent)',
+              color: 'var(--accent)',
+            }}
+          >
+            <Gamepad2 className="w-4 h-4" />
+            {isCompleted ? 'Mini Oyunu Tekrar Oyna' : 'Mini Oyunla Test Et & Tamamla'}
+          </button>
+        )}
+
         <button
           type="button"
           disabled={isCompleted || busyAction}
@@ -448,6 +494,15 @@ export const FlipCard: React.FC<FlipCardProps> = ({
           {isCompleted ? 'Tamamlandı (+25 XP Alındı)' : 'Tamamlandı (+25 XP)'}
         </button>
       </div>
+
+      {miniGameOpen && hasMiniGame && (
+        <MiniGameChallenge
+          card={card}
+          isCompleted={isCompleted}
+          onSuccessComplete={onCompleteCard}
+          onClose={() => setMiniGameOpen(false)}
+        />
+      )}
     </div>
   );
 };

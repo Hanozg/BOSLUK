@@ -1,16 +1,26 @@
 import React, { useState } from 'react';
-import { Check, Keyboard, Palette, Trash2 } from 'lucide-react';
+import { Bell, Check, Keyboard, Palette, Trash2 } from 'lucide-react';
 import { clearApiCache } from '../services/apiServices';
+import type { DailyReminderPrefs } from '../services/dailyNotifications';
 import { THEME_OPTIONS, type ThemeName } from '../types/bosluk';
+import { DailyReminderPanel } from './DailyReminderPanel';
 
 interface SettingsViewProps {
   activeTheme: ThemeName;
   onSelectTheme: (theme: ThemeName) => Promise<void>;
+  reminderPrefs: DailyReminderPrefs;
+  onUpdateReminderPrefs: (next: DailyReminderPrefs) => void;
+  addedTodayCount?: number;
+  onOpenTab?: (tab: 'wordle' | 'explore') => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   activeTheme,
   onSelectTheme,
+  reminderPrefs,
+  onUpdateReminderPrefs,
+  addedTodayCount = 0,
+  onOpenTab,
 }) => {
   const [cacheMessage, setCacheMessage] = useState('');
 
@@ -85,6 +95,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             );
           })}
         </div>
+      </section>
+
+      {/* Daily Notifications & Reminder Settings */}
+      <section
+        className="rounded-2xl border p-5 sm:p-6 space-y-4"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-hairline)',
+        }}
+      >
+        <div className="flex items-center gap-2">
+          <Bell className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+          <h2 className="font-display text-lg font-bold">Günlük Bildirimler & Hatırlatıcı</h2>
+        </div>
+        <DailyReminderPanel
+          prefs={reminderPrefs}
+          onUpdatePrefs={onUpdateReminderPrefs}
+          addedTodayCount={addedTodayCount}
+          onOpenTab={onOpenTab}
+        />
       </section>
 
       {/* Keyboard Shortcuts & API Cache */}

@@ -14,6 +14,7 @@ import {
 import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
+  ADMIN_EMAIL,
   BADGE_DEFINITIONS,
   BLUEPRINT_LIMITS,
   EMPTY_CATEGORY_COUNTS,
@@ -22,9 +23,11 @@ import {
   type ActivityCard,
   type BadgeDefinition,
   type CategoryName,
+  type ContactMessageRecord,
   type SavedCardRecord,
   type ThemeName,
   type UserProfileData,
+  type WordleLeaderboardEntry,
 } from '../types/bosluk';
 
 const GUEST_PROFILE_KEY = 'bosluk_guest_profile_v2';
@@ -42,7 +45,7 @@ export function createDefaultProfile(
   uid = 'guest_user',
   username = 'Maceracı',
   email = '',
-  theme: ThemeName = 'Gece Moru'
+  theme: ThemeName = 'Orijinal Krem'
 ): UserProfileData {
   return {
     uid: sanitizeId(uid),
@@ -123,10 +126,13 @@ export interface ProgressOutcome {
 export function applyCardCompletionProgress(
   profile: UserProfileData,
   category: CategoryName,
-  xpEarned = 25
+  xpEarned = 25,
+  savedCards?: Record<string, SavedCardRecord>
 ): ProgressOutcome {
   const prevUnlockedIds = new Set(
-    BADGE_DEFINITIONS.filter((b) => getBadgeProgress(b, profile).unlocked).map((b) => b.id)
+    BADGE_DEFINITIONS.filter((b) => getBadgeProgress(b, profile, savedCards).unlocked).map(
+      (b) => b.id
+    )
   );
 
   let nextXp = profile.xp + xpEarned;
@@ -168,7 +174,7 @@ export function applyCardCompletionProgress(
   };
 
   const newlyUnlockedBadges = BADGE_DEFINITIONS.filter(
-    (b) => !prevUnlockedIds.has(b.id) && getBadgeProgress(b, nextProfile).unlocked
+    (b) => !prevUnlockedIds.has(b.id) && getBadgeProgress(b, nextProfile, savedCards).unlocked
   );
 
   return {
@@ -421,5 +427,222 @@ export async function markFirestoreCardCompleted(
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// ==========================================
+// CONTACT MESSAGES (COFFEE SUPPORT INBOX)
+// ==========================================
+
+export function isDeveloperAdmin(user: User | null): boolean {
+  return Boolean(user?.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+}
+
+export async function submitContactMessage(
+  user: User,
+  senderName: string,
+  coffeeType: ContactMessageRecord['coffeeType'],
+  message: string
+): Promise<ContactMessageRecord> {
+  const safeUid = sanitizeId(user.uid);
+  const messageId = sanitizeId(`msg_${Date.now()}_${safeUid.slice(0, 8)}`);
+  const path = `contactMessages/${messageId}`;
+  const cleanName = senderName.trim().slice(0, BLUEPRINT_LIMITS.SENDER_NAME_MAX) || 'Misafir';
+  const cleanMsg = message.trim().slice(0, BLUEPRINT_LIMITS.CONTACT_MESSAGE_MAX) || 'Bir kahve desteği!';
+  const cleanEmail = (user.email || '').trim().slice(0, BLUEPRINT_LIMITS.EMAIL_MAX);
+
+  try {
+    await setDoc(doc(db, 'contactMessages', messageId), {
+      messageId,
+      senderUid: safeUid,
+      senderName: cleanName,
+      senderEmail: cleanEmail,
+      coffeeType,
+      message: cleanMsg,
+      status: 'new',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    return {
+      messageId,
+      senderUid: safeUid,
+      senderName: cleanName,
+      senderEmail: cleanEmail,
+      coffeeType,
+      message: cleanMsg,
+      status: 'new',
+      createdAtIso: new Date().toISOString(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function loadContactMessages(user: User): Promise<ContactMessageRecord[]> {
+  const isAdmin = isDeveloperAdmin(user);
+  const safeUid = sanitizeId(user.uid);
+  const colPath = 'contactMessages';
+  try {
+    const q = isAdmin
+      ? query(collection(db, 'contactMessages'), limit(80))
+      : query(
+          collection(db, 'contactMessages'),
+          where('senderUid', '==', safeUid),
+          limit(30)
+        );
+    const snap = await getDocs(q);
+    const rows: ContactMessageRecord[] = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as Record<string, unknown>;
+      const ts = data.createdAt as { toDate?: () => Date } | undefined;
+      rows.push({
+        messageId: String(data.messageId || docSnap.id),
+        senderUid: String(data.senderUid || ''),
+        senderName: String(data.senderName || ''),
+        senderEmail: String(data.senderEmail || ''),
+        coffeeType: (data.coffeeType as ContactMessageRecord['coffeeType']) || 'Türk Kahvesi',
+        message: String(data.message || ''),
+        status: (data.status as ContactMessageRecord['status']) || 'new',
+        createdAtIso: ts?.toDate ? ts.toDate().toISOString() : undefined,
+      });
+    });
+    return rows.sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, colPath);
+  }
+}
+
+export async function markContactMessageStatus(
+  messageId: string,
+  status: 'read' | 'archived'
+): Promise<void> {
+  const safeId = sanitizeId(messageId);
+  const path = `contactMessages/${safeId}`;
+  try {
+    await updateDoc(doc(db, 'contactMessages', safeId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function removeContactMessage(messageId: string): Promise<void> {
+  const safeId = sanitizeId(messageId);
+  const path = `contactMessages/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'contactMessages', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ==========================================
+// DAILY WORDLE LEADERBOARD & FRIEND CODES
+// ==========================================
+
+export function deriveFriendCode(uid: string): string {
+  let hash = 0;
+  for (let i = 0; i < uid.length; i++) {
+    hash = (hash * 31 + uid.charCodeAt(i)) >>> 0;
+  }
+  const code = (hash % 9000 + 1000).toString(10);
+  const alpha = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const c1 = alpha[hash % alpha.length];
+  const c2 = alpha[(hash >> 5) % alpha.length];
+  return `BSL-${c1}${c2}${code}`;
+}
+
+export async function syncWordleLeaderboardEntry(
+  user: User,
+  entry: Omit<WordleLeaderboardEntry, 'uid' | 'isPublic'>
+): Promise<WordleLeaderboardEntry> {
+  const safeUid = sanitizeId(user.uid);
+  const path = `wordleLeaderboard/${safeUid}`;
+  const ref = doc(db, 'wordleLeaderboard', safeUid);
+  const cleanUsername = entry.username.trim().slice(0, BLUEPRINT_LIMITS.USERNAME_MAX) || 'Oyuncu';
+  const cleanCode = entry.friendCode.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 16) || deriveFriendCode(safeUid);
+
+  try {
+    const existingSnap = await getDoc(ref);
+    if (!existingSnap.exists()) {
+      const payload = {
+        uid: safeUid,
+        username: cleanUsername,
+        friendCode: cleanCode,
+        isPublic: true,
+        dailyScore: Math.min(5000, Math.max(0, Math.round(entry.dailyScore))),
+        totalScore: Math.min(10000000, Math.max(0, Math.round(entry.totalScore))),
+        totalWins: Math.min(100000, Math.max(0, Math.round(entry.totalWins))),
+        gamesPlayed: Math.min(100000, Math.max(0, Math.round(entry.gamesPlayed))),
+        currentStreak: Math.min(10000, Math.max(0, Math.round(entry.currentStreak))),
+        bestStreak: Math.min(10000, Math.max(0, Math.round(entry.bestStreak))),
+        lastPlayedDate: entry.lastPlayedDate.slice(0, 20),
+        lastAttempts: Math.min(6, Math.max(0, Math.round(entry.lastAttempts))),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      await setDoc(ref, payload);
+      return { ...payload };
+    }
+
+    const prevData = existingSnap.data() as Partial<WordleLeaderboardEntry>;
+    const immutableCode = prevData.friendCode || cleanCode;
+    await updateDoc(ref, {
+      username: cleanUsername,
+      isPublic: true,
+      dailyScore: Math.min(5000, Math.max(0, Math.round(entry.dailyScore))),
+      totalScore: Math.min(10000000, Math.max(0, Math.round(entry.totalScore))),
+      totalWins: Math.min(100000, Math.max(0, Math.round(entry.totalWins))),
+      gamesPlayed: Math.min(100000, Math.max(0, Math.round(entry.gamesPlayed))),
+      currentStreak: Math.min(10000, Math.max(0, Math.round(entry.currentStreak))),
+      bestStreak: Math.min(10000, Math.max(0, Math.round(entry.bestStreak))),
+      lastPlayedDate: entry.lastPlayedDate.slice(0, 20),
+      lastAttempts: Math.min(6, Math.max(0, Math.round(entry.lastAttempts))),
+      updatedAt: serverTimestamp(),
+    });
+
+    return {
+      uid: safeUid,
+      username: cleanUsername,
+      friendCode: immutableCode,
+      isPublic: true,
+      dailyScore: entry.dailyScore,
+      totalScore: entry.totalScore,
+      totalWins: entry.totalWins,
+      gamesPlayed: entry.gamesPlayed,
+      currentStreak: entry.currentStreak,
+      bestStreak: entry.bestStreak,
+      lastPlayedDate: entry.lastPlayedDate,
+      lastAttempts: entry.lastAttempts,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function loadGlobalWordleLeaderboard(): Promise<WordleLeaderboardEntry[]> {
+  const colPath = 'wordleLeaderboard';
+  try {
+    const q = query(
+      collection(db, 'wordleLeaderboard'),
+      where('isPublic', '==', true),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    const rows: WordleLeaderboardEntry[] = [];
+    snap.forEach((docSnap) => {
+      const d = docSnap.data() as WordleLeaderboardEntry;
+      rows.push(d);
+    });
+    return rows.sort((a, b) => {
+      if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+      if (b.currentStreak !== a.currentStreak) return b.currentStreak - a.currentStreak;
+      return b.totalWins - a.totalWins;
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, colPath);
   }
 }

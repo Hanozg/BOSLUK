@@ -7,8 +7,15 @@ import {
   Film,
   Grid3X3,
   Scissors,
+  Star,
   Tv,
 } from 'lucide-react';
+import {
+  fetchOpenLibraryRating,
+  getCachedBookRating,
+  getSyncedPoster,
+  resolvePosterForCard,
+} from '../services/apiServices';
 import type { ActivityCard, CategoryName } from '../types/bosluk';
 
 const CATEGORY_GRADIENTS: Record<CategoryName, [string, string, string]> = {
@@ -52,121 +59,236 @@ export function CategoryIcon({
 interface CardArtworkProps {
   card: ActivityCard;
   compact?: boolean;
+  onPosterResolved?: (cardId: string, posterUrl: string) => void;
 }
 
-export const CardArtwork: React.FC<CardArtworkProps> = ({ card, compact = false }) => {
+export const CardArtwork: React.FC<CardArtworkProps> = ({
+  card,
+  compact = false,
+  onPosterResolved,
+}) => {
+  const [resolvedUrl, setResolvedUrl] = useState<string | undefined>(
+    () => card.poster || getSyncedPoster(card.id)
+  );
   const [imgFailed, setImgFailed] = useState(false);
+  const [syncingWebPhoto, setSyncingWebPhoto] = useState(false);
+  const [triedFallbackSync, setTriedFallbackSync] = useState(false);
+  const [liveBookRating, setLiveBookRating] = useState<number | undefined>(() =>
+    card.rating ?? getCachedBookRating(card.id)
+  );
 
+  // Reset and auto-resolve whenever the displayed card changes
   useEffect(() => {
+    let active = true;
+    const initial = card.poster || getSyncedPoster(card.id);
+    setResolvedUrl(initial);
     setImgFailed(false);
-  }, [card.poster, card.id]);
+    setTriedFallbackSync(false);
+
+    if (!initial) {
+      setSyncingWebPhoto(true);
+      void resolvePosterForCard(card).then((url) => {
+        if (!active) return;
+        setSyncingWebPhoto(false);
+        setTriedFallbackSync(true);
+        if (url) {
+          setResolvedUrl(url);
+          onPosterResolved?.(card.id, url);
+        }
+      });
+    } else {
+      setSyncingWebPhoto(false);
+    }
+
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card.id, card.poster, card.title, card.category]);
+
+  // Lazily enrich live OpenLibrary book cards with real reader rating when absent
+  useEffect(() => {
+    let active = true;
+    const preset = card.rating ?? getCachedBookRating(card.id);
+    setLiveBookRating(preset);
+
+    if (preset === undefined && card.source === 'openlibrary') {
+      void fetchOpenLibraryRating(card.id).then((avg) => {
+        if (!active || avg === null) return;
+        setLiveBookRating(avg);
+      });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [card.id, card.rating, card.source]);
+
+  const handleImageBroken = () => {
+    if (!triedFallbackSync) {
+      setTriedFallbackSync(true);
+      setSyncingWebPhoto(true);
+      void resolvePosterForCard(card, true).then((url) => {
+        setSyncingWebPhoto(false);
+        if (url && url !== resolvedUrl) {
+          setResolvedUrl(url);
+          setImgFailed(false);
+          onPosterResolved?.(card.id, url);
+        } else {
+          setImgFailed(true);
+        }
+      });
+    } else {
+      setImgFailed(true);
+    }
+  };
 
   const [fromColor, toColor, accentColor] = CATEGORY_GRADIENTS[card.category];
-  const showImage = Boolean(card.poster) && !imgFailed;
+  const showImage = Boolean(resolvedUrl) && !imgFailed;
+  const isPortraitPoster =
+    card.posterFit === 'poster' ||
+    card.category === 'Kitap' ||
+    card.category === 'Film' ||
+    card.category === 'Dizi';
+
+  const effectiveRating = card.rating ?? liveBookRating;
+  const effectiveScale = card.rating !== undefined ? card.ratingScale || 10 : liveBookRating !== undefined ? 5 : undefined;
+  const effectiveSource = card.ratingSource || (liveBookRating !== undefined ? 'Okur' : undefined);
 
   return (
     <div
       className={`relative w-full overflow-hidden rounded-xl select-none ${
-        compact ? 'h-32' : 'h-48 sm:h-52'
+        compact ? 'h-36' : 'h-52 sm:h-56'
       }`}
       style={{
         background: `linear-gradient(135deg, ${fromColor} 0%, ${toColor} 100%)`,
       }}
     >
+      {/* Top-right Rating / Chart Rank Badge */}
+      {effectiveRating !== undefined && effectiveScale ? (
+        <div
+          className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-white backdrop-blur-md shadow-sm ring-1 ring-white/15"
+          style={{ backgroundColor: 'rgba(12, 12, 16, 0.72)' }}
+          title={`${effectiveSource || 'Puan'}: ${effectiveRating.toFixed(1)} / ${effectiveScale}`}
+        >
+          <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
+          <span className="font-mono-num">{effectiveRating.toFixed(1)}</span>
+          {effectiveSource && (
+            <span className="text-white/75 font-medium">{effectiveSource}</span>
+          )}
+        </div>
+      ) : card.chartRank !== undefined ? (
+        <div
+          className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-white backdrop-blur-md shadow-sm ring-1 ring-white/15"
+          style={{ backgroundColor: 'rgba(12, 12, 16, 0.72)' }}
+          title={`Apple Film Listesi #${card.chartRank}`}
+        >
+          <span className="font-mono-num text-amber-300">Top #{card.chartRank}</span>
+        </div>
+      ) : null}
       {showImage ? (
-        <>
-          <img
-            src={card.poster}
-            alt={card.title}
-            referrerPolicy="no-referrer"
-            loading="lazy"
-            onError={() => setImgFailed(true)}
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
-          <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-xs text-white/90">
-            <span className="truncate font-medium">{card.subCategory}</span>
-            <span className="font-mono-num shrink-0 ml-2">{card.duration}</span>
-          </div>
-        </>
+        isPortraitPoster ? (
+          /* Editorial Book / Movie / TV Cover Showcase: soft atmospheric backdrop + uncropped crisp cover */
+          <>
+            <img
+              src={resolvedUrl}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-45"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/20" />
+            <div className="relative w-full h-full flex items-center justify-center p-3 pb-8">
+              <img
+                src={resolvedUrl}
+                alt={card.title}
+                referrerPolicy="no-referrer"
+                loading="lazy"
+                onError={handleImageBroken}
+                onLoad={(e) => {
+                  // Catch OpenLibrary 1x1 blank placeholder images automatically
+                  if (e.currentTarget.naturalWidth < 25 || e.currentTarget.naturalHeight < 25) {
+                    handleImageBroken();
+                  }
+                }}
+                className="h-full max-w-[68%] object-contain rounded-lg shadow-xl ring-1 ring-white/15"
+              />
+            </div>
+            <div className="absolute bottom-2.5 left-3.5 right-3.5 flex items-center justify-between text-xs text-white/90">
+              <span className="truncate font-medium">
+                {card.webSourceLabel || card.subCategory}
+              </span>
+              <span className="font-mono-num shrink-0 ml-2">{card.duration}</span>
+            </div>
+          </>
+        ) : (
+          /* Landscape Photography Showcase (Yemek, Satranç, Spor, Sudoku, Örgü) */
+          <>
+            <img
+              src={resolvedUrl}
+              alt={card.title}
+              referrerPolicy="no-referrer"
+              loading="lazy"
+              onError={handleImageBroken}
+              onLoad={(e) => {
+                if (e.currentTarget.naturalWidth < 25 || e.currentTarget.naturalHeight < 25) {
+                  handleImageBroken();
+                }
+              }}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+            <div className="absolute bottom-2.5 left-3.5 right-3.5 flex items-center justify-between text-xs text-white/90">
+              <span className="truncate font-medium">
+                {card.webSourceLabel || card.subCategory}
+              </span>
+              <span className="font-mono-num shrink-0 ml-2">{card.duration}</span>
+            </div>
+          </>
+        )
       ) : (
         <div className="relative w-full h-full flex flex-col justify-between p-4 sm:p-5 text-white">
-          {/* Bespoke geometric motif unique to each category */}
           <svg
             aria-hidden="true"
             viewBox="0 0 400 200"
             className="absolute inset-0 w-full h-full opacity-25 pointer-events-none"
             preserveAspectRatio="xMidYMid slice"
           >
-            {card.category === 'Satranç' && (
-              <g fill={accentColor}>
-                {[0, 1, 2, 3, 4, 5, 6, 7].map((col) =>
-                  [0, 1, 2, 3].map((row) =>
-                    (col + row) % 2 === 0 ? (
-                      <rect
-                        key={`${col}-${row}`}
-                        x={col * 50}
-                        y={row * 50}
-                        width="50"
-                        height="50"
-                        opacity="0.35"
-                      />
-                    ) : null
-                  )
-                )}
-              </g>
-            )}
-            {card.category === 'Sudoku' && (
-              <g stroke={accentColor} fill="none">
-                <rect x="210" y="20" width="150" height="150" strokeWidth="2.5" opacity="0.8" />
-                <line x1="260" y1="20" x2="260" y2="170" strokeWidth="1.5" />
-                <line x1="310" y1="20" x2="310" y2="170" strokeWidth="1.5" />
-                <line x1="210" y1="70" x2="360" y2="70" strokeWidth="1.5" />
-                <line x1="210" y1="120" x2="360" y2="120" strokeWidth="1.5" />
-              </g>
-            )}
-            {(card.category === 'Film' || card.category === 'Dizi') && (
-              <g stroke={accentColor} fill="none" strokeWidth="1.5">
-                <circle cx="320" cy="100" r="85" opacity="0.55" />
-                <circle cx="320" cy="100" r="52" opacity="0.4" />
-                <circle cx="320" cy="100" r="18" opacity="0.8" />
-                <line x1="0" y1="168" x2="400" y2="168" strokeDasharray="10 10" opacity="0.5" />
-              </g>
-            )}
-            {(card.category === 'Spor' || card.category === 'Örgü') && (
-              <g stroke={accentColor} fill="none" strokeWidth="2">
-                <path d="M0 140 Q 75 60 150 140 T 300 140 T 450 140" opacity="0.7" />
-                <path d="M0 105 Q 75 25 150 105 T 300 105 T 450 105" opacity="0.45" />
-                <path d="M0 175 Q 75 95 150 175 T 300 175 T 450 175" opacity="0.3" />
-              </g>
-            )}
-            {(card.category === 'Kitap' || card.category === 'Yemek') && (
-              <g stroke={accentColor} fill="none" strokeWidth="1.5">
-                <circle cx="340" cy="40" r="90" opacity="0.45" />
-                <circle cx="340" cy="40" r="135" opacity="0.25" />
-                <line x1="28" y1="150" x2="180" y2="150" opacity="0.45" />
-                <line x1="28" y1="166" x2="135" y2="166" opacity="0.3" />
-              </g>
-            )}
+            <g stroke={accentColor} fill="none" strokeWidth="1.5">
+              <circle cx="330" cy="50" r="88" opacity="0.5" />
+              <circle cx="330" cy="50" r="132" opacity="0.25" />
+              <line x1="24" y1="154" x2="180" y2="154" opacity="0.45" />
+            </g>
           </svg>
 
-          <div className="relative flex items-center justify-between">
+          <div className="relative flex items-center justify-between pr-20">
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center"
               style={{ backgroundColor: 'rgba(255,255,255,0.14)', color: '#FFFFFF' }}
             >
               <CategoryIcon category={card.category} className="w-5 h-5" />
             </div>
-            <span className="font-mono-num text-xs text-white/85">{card.duration}</span>
+            {effectiveRating === undefined && card.chartRank === undefined && (
+              <span className="font-mono-num text-xs text-white/85">
+                {syncingWebPhoto ? 'Görsel eşitleniyor...' : card.duration}
+              </span>
+            )}
           </div>
 
-          <div className="relative">
-            <p className="text-xs text-white/75 mb-1">
-              {card.category} · {card.subCategory}
-            </p>
-            <p className="font-display font-bold text-base sm:text-lg leading-snug line-clamp-2 text-white">
-              {card.title}
-            </p>
+          <div className="relative flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs text-white/75 mb-1">
+                {card.category} · {card.subCategory}
+              </p>
+              <p className="font-display font-bold text-base sm:text-lg leading-snug line-clamp-2 text-white">
+                {card.title}
+              </p>
+            </div>
+            {(effectiveRating !== undefined || card.chartRank !== undefined) && (
+              <span className="font-mono-num text-xs text-white/85 shrink-0">
+                {syncingWebPhoto ? 'Görsel...' : card.duration}
+              </span>
+            )}
           </div>
         </div>
       )}

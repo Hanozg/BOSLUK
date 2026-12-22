@@ -1,0 +1,671 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Check,
+  CheckCheck,
+  Code2,
+  Coffee,
+  Copy,
+  Globe,
+  Inbox,
+  Layers,
+  LogIn,
+  RefreshCw,
+  Send,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type { User } from 'firebase/auth';
+import {
+  isDeveloperAdmin,
+  loadContactMessages,
+  markContactMessageStatus,
+  removeContactMessage,
+  submitContactMessage,
+} from '../services/userStore';
+import { BLUEPRINT_LIMITS, type ContactMessageRecord } from '../types/bosluk';
+
+const COFFEE_CHOICES: Array<{
+  id: string;
+  label: ContactMessageRecord['coffeeType'];
+  note: string;
+}> = [
+  { id: 'espresso', label: 'Espresso', note: 'Hızlı bir enerji desteği' },
+  { id: 'filtre', label: 'Filtre Kahve', note: 'Uzun kodlama seansları için' },
+  { id: 'turk', label: 'Türk Kahvesi', note: 'Kırk yıl hatırlı destek' },
+];
+
+interface AboutViewProps {
+  authUser: User | null;
+  profileUsername: string;
+  onSignIn: () => Promise<void>;
+  authBusy?: boolean;
+}
+
+export const AboutView: React.FC<AboutViewProps> = ({
+  authUser,
+  profileUsername,
+  onSignIn,
+  authBusy = false,
+}) => {
+  const [coffeeModalOpen, setCoffeeModalOpen] = useState(false);
+  const [selectedCoffee, setSelectedCoffee] = useState<string>('turk');
+  const [senderName, setSenderName] = useState(profileUsername || '');
+  const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  // Developer Inbox / Sent Messages state
+  const [messages, setMessages] = useState<ContactMessageRecord[]>([]);
+  const [loadingInbox, setLoadingInbox] = useState(false);
+  const [busyMsgId, setBusyMsgId] = useState<string | null>(null);
+
+  const isAdmin = isDeveloperAdmin(authUser);
+
+  const chosenCoffeeLabel: ContactMessageRecord['coffeeType'] =
+    COFFEE_CHOICES.find((c) => c.id === selectedCoffee)?.label || 'Türk Kahvesi';
+
+  useEffect(() => {
+    if (profileUsername && !senderName) {
+      setSenderName(profileUsername);
+    }
+  }, [profileUsername, senderName]);
+
+  const refreshMessages = useCallback(async () => {
+    if (!authUser) {
+      setMessages([]);
+      return;
+    }
+    setLoadingInbox(true);
+    try {
+      const rows = await loadContactMessages(authUser);
+      setMessages(rows);
+    } catch {
+      // ignore read failure silently
+    } finally {
+      setLoadingInbox(false);
+    }
+  }, [authUser]);
+
+  useEffect(() => {
+    void refreshMessages();
+  }, [refreshMessages]);
+
+  const handleCopyContact = async () => {
+    const body = message.trim()
+      ? ` Notum: "${message.trim()}"`
+      : '';
+    const template = `Merhaba Yüksel Kaya, BOŞLUK projesine destek olmak ve bir ${chosenCoffeeLabel} ısmarlamak için iletişime geçiyorum!${body}`;
+    try {
+      await navigator.clipboard.writeText(template);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2600);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitError('');
+
+    if (!authUser) {
+      setSubmitError('Mesajı doğrudan geliştiricinin gelen kutusuna iletmek için Google ile giriş yap.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const saved = await submitContactMessage(
+        authUser,
+        senderName.trim() || profileUsername || 'Misafir',
+        chosenCoffeeLabel,
+        message.trim() || `${chosenCoffeeLabel} ile destek olmak istiyorum!`
+      );
+      setMessages((prev) => [saved, ...prev]);
+      setSubmitted(true);
+      setMessage('');
+    } catch {
+      setSubmitError('Mesaj kaydedilemedi. Lütfen tekrar dene.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleMarkRead = async (msgId: string) => {
+    setBusyMsgId(msgId);
+    try {
+      await markContactMessageStatus(msgId, 'read');
+      setMessages((prev) =>
+        prev.map((m) => (m.messageId === msgId ? { ...m, status: 'read' } : m))
+      );
+    } finally {
+      setBusyMsgId(null);
+    }
+  };
+
+  const handleDeleteMessage = async (msgId: string) => {
+    setBusyMsgId(msgId);
+    try {
+      await removeContactMessage(msgId);
+      setMessages((prev) => prev.filter((m) => m.messageId !== msgId));
+    } finally {
+      setBusyMsgId(null);
+    }
+  };
+
+  const unreadCount = messages.filter((m) => m.status === 'new').length;
+
+  return (
+    <div className="space-y-8 max-w-5xl">
+      {/* Editorial Intro */}
+      <section className="space-y-2.5">
+        <p className="text-xs font-medium" style={{ color: 'var(--accent)' }}>
+          Hakkında · BOŞLUK
+        </p>
+        <h1 className="font-display text-3xl sm:text-4xl font-bold leading-tight max-w-2xl">
+          Boş vakitleri keyifli keşiflere dönüştüren canlı kart kütüphanesi.
+        </h1>
+        <p
+          className="text-sm sm:text-base leading-relaxed max-w-2xl"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          BOŞLUK; kitap, film, dizi, yemek, satranç, spor, sudoku ve örgü alanlarında hem özenle
+          seçilmiş Türkçe rehberleri hem de web üzerinden otomatik çekilen afiş ve kapakları tek
+          bir etkileşimli deneyimde buluşturur.
+        </p>
+      </section>
+
+      {/* Developer Spotlight Card — Yüksel Kaya */}
+      <section
+        className="rounded-2xl border p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-strong)',
+          boxShadow: 'var(--card-shadow)',
+        }}
+      >
+        <div className="flex items-start gap-4 sm:gap-5">
+          <div
+            className="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 font-display text-xl font-bold"
+            style={{
+              backgroundColor: 'var(--accent-soft)',
+              color: 'var(--accent)',
+            }}
+          >
+            YK
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+              <span className="inline-flex items-center gap-1 font-semibold" style={{ color: 'var(--accent)' }}>
+                <Code2 className="w-3.5 h-3.5" />
+                dev.
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>Geliştirici & Proje Mimarı</span>
+            </div>
+            <h2 className="font-display text-2xl font-bold">Yüksel Kaya</h2>
+            <p className="text-sm leading-relaxed max-w-xl" style={{ color: 'var(--text-secondary)' }}>
+              BOŞLUK uygulamasının fikir ve geliştirme sürecini yürüten geliştirici. Uygulamayı
+              beğendiyseniz, yeni özellikler ve sürekli geliştirme için desteğiniz her zaman
+              ilham verici.
+            </p>
+          </div>
+        </div>
+
+        <div className="shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setSubmitted(false);
+              setSubmitError('');
+              setCoffeeModalOpen(true);
+            }}
+            className="min-h-[48px] w-full md:w-auto px-5 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2.5 cursor-pointer transition-opacity hover:opacity-90"
+            style={{
+              backgroundColor: 'var(--accent)',
+              color: 'var(--accent-contrast)',
+            }}
+          >
+            <Coffee className="w-4 h-4 shrink-0" />
+            <span>Destek olmak isterseniz bir kahve için iletişime geçin</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Developer Inbox (Visible to Admin) OR Sent Messages (Visible to Signed-In Senders) */}
+      {authUser && (isAdmin || messages.length > 0) && (
+        <section
+          className="rounded-2xl border p-6 space-y-4"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: isAdmin ? 'var(--accent)' : 'var(--border-hairline)',
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div
+                className="w-9 h-9 rounded-xl flex items-center justify-center"
+                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+              >
+                <Inbox className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="font-display text-lg font-bold flex items-center gap-2">
+                  {isAdmin ? 'Gelen Mesajlar (Geliştirici Paneli)' : 'Gönderdiğim Destek Mesajları'}
+                  {isAdmin && unreadCount > 0 && (
+                    <span
+                      className="text-[11px] font-mono-num px-2 py-0.5 rounded-md"
+                      style={{
+                        backgroundColor: 'var(--accent)',
+                        color: 'var(--accent-contrast)',
+                      }}
+                    >
+                      {unreadCount} yeni
+                    </span>
+                  )}
+                </h3>
+                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  {isAdmin
+                    ? 'İletişim formundan gelen tüm kahve ve destek mesajları burada canlı listelenir.'
+                    : 'Yüksel Kaya’ya ilettiğin mesajların teslim kayıtları.'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={loadingInbox}
+              onClick={() => void refreshMessages()}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              style={{
+                backgroundColor: 'var(--bg-subtle)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingInbox ? 'animate-spin' : ''}`} />
+              Yenile
+            </button>
+          </div>
+
+          {messages.length === 0 ? (
+            <p
+              className="text-sm rounded-xl border p-4 text-center"
+              style={{
+                backgroundColor: 'var(--bg-canvas)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--text-muted)',
+              }}
+            >
+              Henüz gelen mesaj yok. Kullanıcılar kahve butonundan mesaj gönderdiğinde burada
+              anında görünür.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {messages.map((item) => {
+                const isNew = item.status === 'new';
+                const formattedDate = item.createdAtIso
+                  ? new Date(item.createdAtIso).toLocaleString('tr-TR', {
+                      day: '2-digit',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : 'Az önce';
+
+                return (
+                  <div
+                    key={item.messageId}
+                    className="rounded-xl border p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
+                    style={{
+                      backgroundColor: 'var(--bg-canvas)',
+                      borderColor: isNew ? 'var(--accent)' : 'var(--border-hairline)',
+                    }}
+                  >
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-bold text-sm">{item.senderName}</span>
+                        {item.senderEmail && (
+                          <span style={{ color: 'var(--text-muted)' }}>({item.senderEmail})</span>
+                        )}
+                        <span
+                          className="font-semibold px-2 py-0.5 rounded-md"
+                          style={{
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--accent)',
+                          }}
+                        >
+                          {item.coffeeType}
+                        </span>
+                        <span className="font-mono-num" style={{ color: 'var(--text-muted)' }}>
+                          {formattedDate}
+                        </span>
+                      </div>
+                      <p
+                        className="text-sm leading-relaxed break-words"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {item.message}
+                      </p>
+                    </div>
+
+                    {isAdmin && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isNew ? (
+                          <button
+                            type="button"
+                            disabled={busyMsgId === item.messageId}
+                            onClick={() => void handleMarkRead(item.messageId)}
+                            className="min-h-[34px] px-3 py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            style={{
+                              backgroundColor: 'var(--bg-surface)',
+                              borderColor: 'var(--border-hairline)',
+                              color: 'var(--success)',
+                            }}
+                          >
+                            <CheckCheck className="w-3.5 h-3.5" />
+                            Okundu
+                          </button>
+                        ) : (
+                          <span
+                            className="text-[11px] font-medium px-2"
+                            style={{ color: 'var(--text-muted)' }}
+                          >
+                            Okundu
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          aria-label="Mesajı sil"
+                          disabled={busyMsgId === item.messageId}
+                          onClick={() => void handleDeleteMessage(item.messageId)}
+                          className="min-h-[34px] min-w-[34px] rounded-lg border inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-hairline)',
+                            color: 'var(--danger)',
+                          }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Live Web Data Architecture Cards */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div
+          className="rounded-2xl border p-6 space-y-3"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <Globe className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+            <h3 className="font-display text-lg font-bold">Otomatik Canlı Web Kaynakları</h3>
+          </div>
+          <ul className="space-y-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
+            <li>Kitap kapakları ve eser arşivi · OpenLibrary & Vikipedi</li>
+            <li>Güncel film afişleri ve otomatik eksik fotoğraf eşitleme · Apple & Vikipedi</li>
+            <li>Dizi kapakları, puanlar ve bölüm süreleri · TVMaze API</li>
+            <li>Dünya mutfaklarından görsel tarifler · TheMealDB API</li>
+            <li>Satranç ve Sudoku kartlarında etkileşimli mini oyun doğrulaması</li>
+          </ul>
+        </div>
+
+        <div
+          className="rounded-2xl border p-6 space-y-3"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-hairline)',
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <Layers className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+            <h3 className="font-display text-lg font-bold">Öne Çıkan Deneyim</h3>
+          </div>
+          <ul className="space-y-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
+            <li>5 harfli günlük Türkçe Wordle, otomatik seri, Arkadaş & Global sıralama</li>
+            <li>Steam tarzı koleksiyonluk 16 başarım rozeti ve seviye sistemi</li>
+            <li>3 boyutlu çevrilebilir kartlar ve yerleşik aktivite sayaçları</li>
+            <li>Açılışta daima Orijinal Krem; ayarlarda Gece Moru & Siber Mavi</li>
+            <li>Google hesabı ile bulutta kalıcı profil ve mesaj teslimi</li>
+          </ul>
+        </div>
+      </section>
+
+      {/* Interactive Coffee Support & Contact Modal */}
+      {coffeeModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+          onClick={() => setCoffeeModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border p-6 space-y-5"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-strong)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--accent-soft)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <Coffee className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-display text-xl font-bold">Bir Kahve İçin İletişime Geç</h3>
+                  <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    Yüksel Kaya · dev. · Mesajlar doğrudan geliştirici gelen kutusuna düşer
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                aria-label="Kapat"
+                onClick={() => setCoffeeModalOpen(false)}
+                className="min-h-[40px] min-w-[40px] rounded-xl border inline-flex items-center justify-center cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {submitted ? (
+              <div
+                className="rounded-xl border p-5 text-center space-y-3"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--success)',
+                }}
+              >
+                <div
+                  className="w-10 h-10 mx-auto rounded-full flex items-center justify-center"
+                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--success)' }}
+                >
+                  <Check className="w-5 h-5" />
+                </div>
+                <h4 className="font-display font-bold text-lg">
+                  Mesajın Yüksel Kaya’ya iletildi{senderName ? `, ${senderName}` : ''}!
+                </h4>
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                  <strong>{chosenCoffeeLabel}</strong> destek mesajın güvenle kaydedildi ve
+                  geliştiricinin gelen kutusuna düştü.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setCoffeeModalOpen(false)}
+                    className="min-h-[42px] px-5 py-2 rounded-xl text-sm font-semibold cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--accent)',
+                      color: 'var(--accent-contrast)',
+                    }}
+                  >
+                    Tamam
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <span className="block text-xs font-semibold mb-2" style={{ color: 'var(--text-muted)' }}>
+                    Kahve Seçimi
+                  </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {COFFEE_CHOICES.map((choice) => {
+                      const active = selectedCoffee === choice.id;
+                      return (
+                        <button
+                          key={choice.id}
+                          type="button"
+                          onClick={() => setSelectedCoffee(choice.id)}
+                          className="p-3 rounded-xl border text-left cursor-pointer transition-colors"
+                          style={{
+                            backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                            borderColor: active ? 'var(--accent)' : 'var(--border-hairline)',
+                          }}
+                        >
+                          <p
+                            className="text-xs font-bold"
+                            style={{ color: active ? 'var(--accent)' : 'var(--text-primary)' }}
+                          >
+                            {choice.label}
+                          </p>
+                          <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                            {choice.note}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="coffee-sender"
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    Adın veya Kullanıcı Adın
+                  </label>
+                  <input
+                    id="coffee-sender"
+                    type="text"
+                    required
+                    maxLength={BLUEPRINT_LIMITS.SENDER_NAME_MAX}
+                    value={senderName}
+                    onChange={(e) => setSenderName(e.target.value)}
+                    placeholder="Örn: Oğuzhan"
+                    className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border text-sm focus:outline-none"
+                    style={{
+                      backgroundColor: 'var(--bg-input)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="coffee-note"
+                    className="block text-xs font-semibold mb-1.5"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    Yüksel Kaya’ya Mesajın
+                  </label>
+                  <textarea
+                    id="coffee-note"
+                    rows={3}
+                    required
+                    maxLength={BLUEPRINT_LIMITS.CONTACT_MESSAGE_MAX}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder="Eline sağlık, yeni fikirlerim ve kahve desteğim için iletişime geçmek istiyorum..."
+                    className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none resize-none"
+                    style={{
+                      backgroundColor: 'var(--bg-input)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                </div>
+
+                {submitError && (
+                  <p className="text-xs font-medium" style={{ color: 'var(--danger)' }}>
+                    {submitError}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyContact()}
+                    className="min-h-[42px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    style={{
+                      backgroundColor: 'var(--bg-subtle)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copied ? 'Kopyalandı' : 'Metni Kopyala'}
+                  </button>
+
+                  {authUser ? (
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="min-h-[42px] px-5 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      style={{
+                        backgroundColor: 'var(--accent)',
+                        color: 'var(--accent-contrast)',
+                      }}
+                    >
+                      <Send className="w-4 h-4" />
+                      {submitting ? 'Gönderiliyor...' : 'Mesajı Gönder'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={() => void onSignIn()}
+                      className="min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      style={{
+                        backgroundColor: 'var(--accent)',
+                        color: 'var(--accent-contrast)',
+                      }}
+                    >
+                      <LogIn className="w-4 h-4" />
+                      Google ile Giriş Yap & Gönder
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

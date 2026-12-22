@@ -21,6 +21,13 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'oguzhanozgur09@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -34,7 +41,7 @@ service cloud.firestore {
     }
 
     function isValidTheme(theme) {
-      return theme is string && theme.size() <= 32 && theme in ['Gece Moru', 'Orijinal Krem', 'Siber Mavi'];
+      return theme is string && theme.size() <= 32 && theme in ['Orijinal Krem', 'Gece Moru', 'Siber Mavi'];
     }
 
     function isValidCategory(cat) {
@@ -124,6 +131,72 @@ service cloud.firestore {
     }
 
     // ==========================================
+    // Validation Blueprint: ContactMessage
+    // ==========================================
+    function isValidContactMessage(data, messageId) {
+      return data.keys().hasAll([
+          'messageId', 'senderUid', 'senderName', 'senderEmail',
+          'coffeeType', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'messageId', 'senderUid', 'senderName', 'senderEmail',
+          'coffeeType', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.messageId)
+        && data.messageId == messageId
+        && isValidId(data.senderUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60
+        && data.senderEmail is string && data.senderEmail.size() <= 120
+        && data.coffeeType is string && data.coffeeType.size() <= 32 && data.coffeeType in ['Espresso', 'Filtre Kahve', 'Türk Kahvesi']
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && data.status is string && data.status.size() <= 20 && data.status in ['new', 'read', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ==========================================
+    // Validation Blueprint: WordleLeaderboardEntry
+    // ==========================================
+    function isValidWordleEntry(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'username', 'friendCode', 'isPublic',
+          'dailyScore', 'totalScore', 'totalWins', 'gamesPlayed',
+          'currentStreak', 'bestStreak', 'lastPlayedDate', 'lastAttempts',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'friendCode', 'isPublic',
+          'dailyScore', 'totalScore', 'totalWins', 'gamesPlayed',
+          'currentStreak', 'bestStreak', 'lastPlayedDate', 'lastAttempts',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 40
+        && data.friendCode is string && data.friendCode.size() >= 4 && data.friendCode.size() <= 16 && data.friendCode.matches('^[A-Z0-9\\-]+$')
+        && data.isPublic is bool
+        && data.dailyScore is number && data.dailyScore >= 0 && data.dailyScore <= 5000
+        && data.totalScore is number && data.totalScore >= 0 && data.totalScore <= 10000000
+        && data.totalWins is number && data.totalWins >= 0 && data.totalWins <= 100000
+        && data.gamesPlayed is number && data.gamesPlayed >= 0 && data.gamesPlayed <= 100000
+        && data.currentStreak is number && data.currentStreak >= 0 && data.currentStreak <= 10000
+        && data.bestStreak is number && data.bestStreak >= 0 && data.bestStreak <= 10000
+        && data.lastPlayedDate is string && data.lastPlayedDate.size() <= 20
+        && data.lastAttempts is number && data.lastAttempts >= 0 && data.lastAttempts <= 6
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ==========================================
+    // Collection: /admins/{adminId} (Read-only sentinel)
+    // ==========================================
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, write: if false;
+    }
+
+    // ==========================================
     // Collection: /users/{userId} (PII Isolated)
     // ==========================================
     match /users/{userId} {
@@ -145,11 +218,8 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action 1: Profile details edit
           incoming().diff(existing()).affectedKeys().hasOnly(['username', 'location', 'updatedAt']) ||
-          // Action 2: Theme preference switch
           incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt']) ||
-          // Action 3: Gamification progress update (XP, level, badges counters, streak)
           (
             incoming().diff(existing()).affectedKeys().hasOnly([
               'xp', 'maxXp', 'level', 'completedCount', 'categoryCounts', 'streakDays', 'lastActiveDate', 'updatedAt'
@@ -196,9 +266,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/users/$(userId))
           && (
-            // Action 1: Toggle bookmark favorite (does not touch completion state)
             incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAt']) ||
-            // Action 2: Mark activity completed (terminal lock: cannot revert completed -> incomplete)
             (
               existing().isCompleted == false
               && incoming().isCompleted == true
@@ -214,6 +282,73 @@ service cloud.firestore {
           && existing().isCompleted == false
           && exists(/databases/$(database)/documents/users/$(userId));
       }
+    }
+
+    // ==========================================
+    // Collection: /contactMessages/{messageId}
+    // ==========================================
+    match /contactMessages/{messageId} {
+      allow get: if isSignedIn()
+        && isValidId(messageId)
+        && (isAdmin() || existing().senderUid == request.auth.uid);
+
+      allow list: if isAdmin()
+        || (isSignedIn() && resource.data.senderUid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(messageId)
+        && isValidContactMessage(incoming(), messageId)
+        && incoming().senderUid == request.auth.uid
+        && incoming().senderEmail == request.auth.token.email
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(messageId)
+        && isValidContactMessage(incoming(), messageId)
+        && incoming().messageId == existing().messageId
+        && incoming().senderUid == existing().senderUid
+        && incoming().senderEmail == existing().senderEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    // ==========================================
+    // Collection: /wordleLeaderboard/{userId} (Public Non-PII Ranking)
+    // ==========================================
+    match /wordleLeaderboard/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && (existing().isPublic == true || isOwner(userId));
+
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidWordleEntry(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidWordleEntry(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().friendCode == existing().friendCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'username', 'isPublic', 'dailyScore', 'totalScore',
+          'totalWins', 'gamesPlayed', 'currentStreak', 'bestStreak',
+          'lastPlayedDate', 'lastAttempts', 'updatedAt'
+        ]);
+
+      allow delete: if false;
     }
   }
 }

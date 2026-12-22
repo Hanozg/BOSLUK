@@ -31,7 +31,7 @@
         },
         "theme": {
           "type": "string",
-          "enum": ["Gece Moru", "Orijinal Krem", "Siber Mavi"],
+          "enum": ["Orijinal Krem", "Gece Moru", "Siber Mavi"],
           "maxLength": 32,
           "description": "Active visual theme palette."
         },
@@ -190,6 +190,168 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Coffee support and contact message sent to developer Yüksel Kaya from the About section.",
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Sanitized message document ID."
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the message sender."
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Sender's display name."
+        },
+        "senderEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120,
+          "description": "Verified Google account email of the sender (private PII, readable only by sender and admin)."
+        },
+        "coffeeType": {
+          "type": "string",
+          "enum": ["Espresso", "Filtre Kahve", "Türk Kahvesi"],
+          "maxLength": 32,
+          "description": "Chosen coffee gift type."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Support or feedback message text."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "read", "archived"],
+          "maxLength": 20,
+          "description": "Developer inbox status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when submitted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "messageId",
+        "senderUid",
+        "senderName",
+        "senderEmail",
+        "coffeeType",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WordleLeaderboardEntry": {
+      "title": "WordleLeaderboardEntry",
+      "description": "Public non-PII daily 5-letter Wordle ranking, streak, and friend competition code.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Public display name shown on leaderboards."
+        },
+        "friendCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Shareable friend room/code for friends leaderboard competition."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether this entry appears on the global & friends leaderboard."
+        },
+        "dailyScore": {
+          "type": "number",
+          "description": "Most recent daily Wordle score (0..5000)."
+        },
+        "totalScore": {
+          "type": "number",
+          "description": "Cumulative Wordle ranking points (0..10000000)."
+        },
+        "totalWins": {
+          "type": "number",
+          "description": "Total Wordle puzzles solved (0..100000)."
+        },
+        "gamesPlayed": {
+          "type": "number",
+          "description": "Total daily Wordle games played (0..100000)."
+        },
+        "currentStreak": {
+          "type": "number",
+          "description": "Active consecutive daily Wordle win streak (0..10000)."
+        },
+        "bestStreak": {
+          "type": "number",
+          "description": "Highest daily Wordle streak ever achieved (0..10000)."
+        },
+        "lastPlayedDate": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "YYYY-MM-DD of latest daily Wordle attempt."
+        },
+        "lastAttempts": {
+          "type": "number",
+          "description": "Number of guesses used in latest daily game (0..6)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of first entry."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "friendCode",
+        "isPublic",
+        "dailyScore",
+        "totalScore",
+        "totalWins",
+        "gamesPlayed",
+        "currentStreak",
+        "bestStreak",
+        "lastPlayedDate",
+        "lastAttempts",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -200,6 +362,14 @@
     "/users/{userId}/savedCards/{cardId}": {
       "schema": { "$ref": "#/entities/SavedCard" },
       "description": "Subcollection of a user's favorited and completed BOŞLUK activity cards."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Support & coffee messages sent to Yüksel Kaya, readable by the developer admin and the original sender."
+    },
+    "/wordleLeaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/WordleLeaderboardEntry" },
+      "description": "Public non-PII daily 5-letter Wordle rankings for global and friend competitions."
     }
   }
 }

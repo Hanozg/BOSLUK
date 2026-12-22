@@ -26,12 +26,18 @@ export interface ActivityCard {
   summary: string;
   backSummary: string;
   poster?: string;
+  posterFit?: 'cover' | 'poster';
   ingredients?: string[];
   steps?: string[];
   hints?: string[];
   timerSeconds?: number;
   metaNote?: string;
-  source?: 'openlibrary' | 'themealdb' | 'curated';
+  webSourceLabel?: string;
+  source?: 'openlibrary' | 'themealdb' | 'tvmaze' | 'itunes' | 'wikipedia' | 'curated';
+  rating?: number;
+  ratingScale?: 5 | 10;
+  ratingSource?: string;
+  chartRank?: number;
 }
 
 export type CategoryCounts = Record<CategoryName, number>;
@@ -66,12 +72,27 @@ export interface SavedCardRecord {
   completedAt: string;
 }
 
+export type BadgeTier = 'Başlangıç' | 'Kategori' | 'Keşif' | 'Ustalık';
+
+export type BadgeMetric =
+  | 'total'
+  | 'sinefil'
+  | 'favorites'
+  | 'distinct_categories'
+  | 'streak'
+  | 'level'
+  | CategoryName;
+
 export interface BadgeDefinition {
   id: string;
   name: string;
   description: string;
+  conditionText: string;
+  tip: string;
+  tier: BadgeTier;
   target: number;
-  metric: 'total' | 'sinefil' | CategoryName;
+  metric: BadgeMetric;
+  targetCategory?: CategoryName;
 }
 
 export interface ThemeMeta {
@@ -79,6 +100,34 @@ export interface ThemeMeta {
   subtitle: string;
   isDark: boolean;
   swatches: [string, string, string, string];
+}
+
+export const ADMIN_EMAIL = 'oguzhanozgur09@gmail.com';
+
+export interface ContactMessageRecord {
+  messageId: string;
+  senderUid: string;
+  senderName: string;
+  senderEmail: string;
+  coffeeType: 'Espresso' | 'Filtre Kahve' | 'Türk Kahvesi';
+  message: string;
+  status: 'new' | 'read' | 'archived';
+  createdAtIso?: string;
+}
+
+export interface WordleLeaderboardEntry {
+  uid: string;
+  username: string;
+  friendCode: string;
+  isPublic: boolean;
+  dailyScore: number;
+  totalScore: number;
+  totalWins: number;
+  gamesPlayed: number;
+  currentStreak: number;
+  bestStreak: number;
+  lastPlayedDate: string;
+  lastAttempts: number;
 }
 
 // Validation constants synchronized verbatim with firebase-blueprint.json & firestore.rules
@@ -94,20 +143,22 @@ export const BLUEPRINT_LIMITS = {
   SUMMARY_MAX: 400,
   BACK_SUMMARY_MAX: 4000,
   POSTER_MAX: 500,
+  SENDER_NAME_MAX: 60,
+  CONTACT_MESSAGE_MAX: 500,
 } as const;
 
 export const THEME_OPTIONS: ThemeMeta[] = [
+  {
+    name: 'Orijinal Krem',
+    subtitle: 'Kağıt dokusunda sıcak ve aydınlık editoryal okuma (Varsayılan)',
+    isDark: false,
+    swatches: ['#FAF7F2', '#FFFFFF', '#6D4C41', '#8D6E63'],
+  },
   {
     name: 'Gece Moru',
     subtitle: 'Loş ortamlar için derin gece ve lavanta vurgusu',
     isDark: true,
     swatches: ['#13141F', '#1C1E2E', '#C084FC', '#E879F9'],
-  },
-  {
-    name: 'Orijinal Krem',
-    subtitle: 'Kağıt dokusunda sıcak ve aydınlık editoryal okuma',
-    isDark: false,
-    swatches: ['#FAF7F2', '#FFFFFF', '#6D4C41', '#8D6E63'],
   },
   {
     name: 'Siber Mavi',
@@ -140,58 +191,170 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
   {
     id: 'ilk_adim',
     name: 'İlk Adım',
-    description: 'İlk aktivite kartını tamamla.',
+    description: 'BOŞLUK dünyasındaki ilk aktiviteni bitirdin.',
+    conditionText: 'Herhangi bir kategoriden toplam 1 aktivite kartını "Tamamlandı" olarak işaretle.',
+    tip: 'Hızlı başlamak için üstteki "Beni Şaşırt" butonundan rastgele bir kart çekebilirsin.',
+    tier: 'Başlangıç',
     target: 1,
     metric: 'total',
   },
   {
+    id: 'favori_avcisi',
+    name: 'Koleksiyoncu',
+    description: 'Beğendiğin içerikleri özenle biriktirmeye başladın.',
+    conditionText: 'En az 3 farklı aktivite kartını "Favorilere Ekle" butonuyla koleksiyonuna kaydet.',
+    tip: 'Daha sonra incelemek istediğin film, kitap veya yemek kartlarını favoriye al.',
+    tier: 'Başlangıç',
+    target: 3,
+    metric: 'favorites',
+  },
+  {
     id: 'kasif',
     name: 'Boşluk Kaşifi',
-    description: 'Toplam 10 farklı aktivite tamamla.',
+    description: 'Boş zamanlarını düzenli keşiflere dönüştürüyorsun.',
+    conditionText: 'Tüm kategoriler genelinde toplam 10 aktivite kartı tamamla.',
+    tip: 'Her tamamlanan kart +25 XP kazandırır ve bu sayacı 1 artırır.',
+    tier: 'Keşif',
     target: 10,
     metric: 'total',
   },
   {
+    id: 'cok_yonlu',
+    name: 'Çok Yönlü Ruh',
+    description: 'Tek bir alanla sınırlı kalmayıp farklı hobileri deniyorsun.',
+    conditionText: 'En az 4 farklı kategorinin her birinde en az 1 kart tamamla.',
+    tip: 'Kitap, Yemek, Spor ve Satranç gibi farklı destelerden birer kart bitirmeyi dene.',
+    tier: 'Keşif',
+    target: 4,
+    metric: 'distinct_categories',
+  },
+  {
+    id: 'tum_dunyalar',
+    name: 'Sekizde Sekiz',
+    description: 'BOŞLUK’taki tüm kategorilere adım atan gerçek kaşif.',
+    conditionText: '8 kategorinin tamamında en az 1’er aktivite kartı tamamla.',
+    tip: 'Profil veya Rozetler ekranından eksik kalan kategorine tek tıkla geçebilirsin.',
+    tier: 'Ustalık',
+    target: 8,
+    metric: 'distinct_categories',
+  },
+  {
+    id: 'istikrarli_seri',
+    name: 'İstikrarlı Seri',
+    description: 'Keşfetmeyi günlük bir alışkanlığa dönüştürdün.',
+    conditionText: 'Art arda 3 gün boyunca her gün en az 1 kart tamamlayarak seri oluştur.',
+    tip: 'Kısa 15 dakikalık bir esneme veya sudoku kartıyla günlük serini kolayca koruyabilirsin.',
+    tier: 'Keşif',
+    target: 3,
+    metric: 'streak',
+  },
+  {
     id: 'sinefil',
     name: 'Sinefil',
-    description: '3 Film veya Dizi kartı tamamla.',
+    description: 'Perdenin büyüsüne kapılan gerçek sinema ve ekran tutkunu.',
+    conditionText: 'Film veya Dizi kategorilerinden toplam 3 aktivite kartı tamamla.',
+    tip: 'Film ve Dizi destelerindeki canlı posterli önerilerden 3 tanesini tamamla.',
+    tier: 'Kategori',
     target: 3,
     metric: 'sinefil',
+    targetCategory: 'Film',
+  },
+  {
+    id: 'dizi_maratoncusu',
+    name: 'Dizi Maratoncusu',
+    description: 'Bölüm üstüne bölüm keşfeden ekran ustası.',
+    conditionText: 'Dizi kategorisinden toplam 4 farklı dizi kartını tamamla.',
+    tip: 'TVMaze canlı arşivinden Mini Dizi veya Antoloji kartlarına göz at.',
+    tier: 'Kategori',
+    target: 4,
+    metric: 'Dizi',
+    targetCategory: 'Dizi',
   },
   {
     id: 'kitap_kurdu',
     name: 'Kitap Kurdu',
-    description: '5 Kitap kartı keşfedip tamamla.',
+    description: 'Sayfalar arasında kaybolmayı seven sadık okur.',
+    conditionText: 'Kitap kategorisinden toplam 5 kitap kartını tamamla.',
+    tip: 'OpenLibrary canlı kapaklı destelerden 15-30 dakikalık okuma seansları seçebilirsin.',
+    tier: 'Kategori',
     target: 5,
     metric: 'Kitap',
+    targetCategory: 'Kitap',
   },
   {
     id: 'gurme_sef',
     name: 'Gurme Şef',
-    description: '3 Yemek tarifi kartı tamamla.',
+    description: 'Dünya mutfaklarından lezzetleri mutfağına taşıyorsun.',
+    conditionText: 'Yemek kategorisinden toplam 3 tarif kartını tamamla.',
+    tip: 'Kart arkasındaki işaretlenebilir malzeme listesiyle tarifleri adım adım dene.',
+    tier: 'Kategori',
     target: 3,
     metric: 'Yemek',
+    targetCategory: 'Yemek',
   },
   {
     id: 'buyuk_usta',
     name: 'Büyük Usta',
-    description: '3 Satranç stratejisi tamamla.',
+    description: '64 karede strateji ve taktik inşa eden zihin oyuncusu.',
+    conditionText: 'Satranç kategorisinden toplam 3 açılış, taktik veya oyun sonu kartı tamamla.',
+    tip: 'Açılışlar ve Oyun Sonu destelerindeki adım adım hamle rehberlerini incele.',
+    tier: 'Kategori',
     target: 3,
     metric: 'Satranç',
+    targetCategory: 'Satranç',
   },
   {
     id: 'zinde_yasam',
     name: 'Zinde Yaşam',
-    description: '3 Spor veya esneme rutini tamamla.',
+    description: 'Hareketi ve esnemeyi rutinine dahil ettin.',
+    conditionText: 'Spor kategorisinden toplam 3 antrenman veya esneme kartı tamamla.',
+    tip: 'Kart arkasındaki yerleşik geri sayım kronometresiyle 10-15 dakikalık akışları dene.',
+    tier: 'Kategori',
     target: 3,
     metric: 'Spor',
+    targetCategory: 'Spor',
+  },
+  {
+    id: 'bulmaca_dehasi',
+    name: 'Bulmaca Dehası',
+    description: 'Sayıların ve mantık tekniklerinin efendisi.',
+    conditionText: 'Sudoku kategorisinden toplam 3 bulmaca strateji kartı tamamla.',
+    tip: 'Kolay’dan X-Wing’e kadar kademeli ipuçlarını açarak teknikleri öğren.',
+    tier: 'Kategori',
+    target: 3,
+    metric: 'Sudoku',
+    targetCategory: 'Sudoku',
   },
   {
     id: 'zanaatkar',
     name: 'Zanaatkâr',
-    description: '2 Örgü veya el emeği kartı tamamla.',
+    description: 'İlmek ilmek sabır ve el emeği üretiyorsun.',
+    conditionText: 'Örgü kategorisinden toplam 2 bere, amigurumi veya ev dekor kartı tamamla.',
+    tip: 'Hızlı bir başlangıç için 30-45 dakikalık makrome bardak altlığı kartına bak.',
+    tier: 'Kategori',
     target: 2,
     metric: 'Örgü',
+    targetCategory: 'Örgü',
+  },
+  {
+    id: 'seviye_ustasi',
+    name: 'Yükselen Yıldız',
+    description: 'XP biriktirerek deneyimli bir BOŞLUK üyesine dönüştün.',
+    conditionText: 'Aktivite kartlarını tamamlayarak Seviye 5’e ulaş.',
+    tip: 'Her tamamlanan kart +25 XP verir; düzenli tamamlamalarla hızla seviye atlarsın.',
+    tier: 'Ustalık',
+    target: 5,
+    metric: 'level',
+  },
+  {
+    id: 'efsane_kasif',
+    name: 'Efsane Kaşif',
+    description: 'BOŞLUK kütüphanesinin zirvesindeki gerçek ustalık nişanı.',
+    conditionText: 'Tüm kategoriler genelinde toplam 25 farklı aktivite kartı tamamla.',
+    tip: 'Web’den Güncelle butonuyla her gün yeni kitap, film, dizi ve tarifler keşfet.',
+    tier: 'Ustalık',
+    target: 25,
+    metric: 'total',
   },
 ];
 
@@ -202,16 +365,37 @@ export function sanitizeId(raw: string): string {
 
 export function getBadgeProgress(
   badge: BadgeDefinition,
-  profile: UserProfileData
+  profile: UserProfileData,
+  savedCards?: Record<string, SavedCardRecord>
 ): { current: number; target: number; unlocked: boolean } {
   let current = 0;
-  if (badge.metric === 'total') {
-    current = profile.completedCount;
-  } else if (badge.metric === 'sinefil') {
-    current = (profile.categoryCounts.Film || 0) + (profile.categoryCounts.Dizi || 0);
-  } else {
-    current = profile.categoryCounts[badge.metric] || 0;
+
+  switch (badge.metric) {
+    case 'total':
+      current = profile.completedCount;
+      break;
+    case 'sinefil':
+      current = (profile.categoryCounts.Film || 0) + (profile.categoryCounts.Dizi || 0);
+      break;
+    case 'favorites':
+      current = savedCards
+        ? Object.values(savedCards).filter((c) => c.isFavorite).length
+        : 0;
+      break;
+    case 'distinct_categories':
+      current = Object.values(profile.categoryCounts).filter((n) => n > 0).length;
+      break;
+    case 'streak':
+      current = profile.streakDays || 0;
+      break;
+    case 'level':
+      current = profile.level || 1;
+      break;
+    default:
+      current = profile.categoryCounts[badge.metric] || 0;
+      break;
   }
+
   return {
     current,
     target: badge.target,

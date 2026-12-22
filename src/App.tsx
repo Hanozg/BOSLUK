@@ -2,20 +2,42 @@ import { useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   ArrowRight,
-  Bookmark,
+  Award,
+  BellRing,
   Compass,
   Dice5,
-  Settings,
+  Globe,
+  Grid3X3,
+  Info,
+  RefreshCw,
   Shuffle,
   User as UserIcon,
   X,
 } from 'lucide-react';
 import { auth, googleProvider } from './firebase';
 import { CATEGORIES } from './data/staticCatalog';
-import { pickSurpriseCard } from './services/apiServices';
+import { fetchDeckCards, fetchRawDeckForSync, pickSurpriseCard } from './services/apiServices';
+import {
+  loadDailySyncMeta,
+  runDailyLibrarySync,
+  shouldRunDailySync,
+  type DailyLibraryProgress,
+  type DailySyncMeta,
+} from './services/dailyLibrarySync';
+import {
+  buildDailyReminderMessage,
+  getWordleTodayStatus,
+  loadReminderPrefs,
+  registerNotificationServiceWorker,
+  saveReminderPrefs,
+  sendBrowserNotification,
+  shouldFireScheduledNotification,
+  type DailyReminderPrefs,
+} from './services/dailyNotifications';
 import {
   applyCardCompletionProgress,
   ensureFirestoreUserProfile,
+  getTodayIso,
   loadFirestoreSavedCards,
   loadGuestProfile,
   loadGuestSavedCards,
@@ -28,35 +50,53 @@ import {
   updateFirestoreTheme,
 } from './services/userStore';
 import {
+  BADGE_DEFINITIONS,
   DURATION_OPTIONS,
   THEME_OPTIONS,
+  getBadgeProgress,
   type ActivityCard,
+  type BadgeDefinition,
   type CategoryName,
   type DurationFilter,
   type SavedCardRecord,
   type ThemeName,
   type UserProfileData,
 } from './types/bosluk';
-import { CategoryIcon } from './components/CardArtwork';
+import { AboutView } from './components/AboutView';
+import { BadgeUnlockModal } from './components/BadgeUnlockModal';
+import { BadgesView } from './components/BadgesView';
+import { CategoryBubbleVisual } from './components/CategoryBubbleVisual';
 import { CategoryExplorer } from './components/CategoryExplorer';
-import { CollectionView } from './components/CollectionView';
+import { DailyReminderModal } from './components/DailyReminderPanel';
 import { FlipCard } from './components/FlipCard';
 import { ProfileView } from './components/ProfileView';
-import { SettingsView } from './components/SettingsView';
+import { WordleView } from './components/WordleView';
 
-type AppTab = 'explore' | 'collection' | 'profile' | 'settings';
+type AppTab = 'explore' | 'wordle' | 'badges' | 'profile' | 'about';
 
 export default function App() {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
 
+  // Always launch in Orijinal Krem; users can switch themes anytime in settings
+  const [activeTheme, setActiveTheme] = useState<ThemeName>('Orijinal Krem');
+
   const [profile, setProfile] = useState<UserProfileData>(() => loadGuestProfile());
   const [savedCards, setSavedCards] = useState<Record<string, SavedCardRecord>>(() =>
     loadGuestSavedCards()
   );
 
-  const [activeTab, setActiveTab] = useState<AppTab>('explore');
+  const [activeTab, setActiveTab] = useState<AppTab>(() => {
+    if (typeof window !== 'undefined') {
+      const param = new URLSearchParams(window.location.search).get('tab');
+      if (param === 'wordle' || param === 'badges' || param === 'profile' || param === 'about') {
+        return param;
+      }
+    }
+    return 'explore';
+  });
+  const [profileSubTab, setProfileSubTab] = useState<'overview' | 'collection' | 'settings'>('overview');
   const [selectedCategory, setSelectedCategory] = useState<CategoryName | null>(null);
   const [quickDuration, setQuickDuration] = useState<DurationFilter>('Fark Etmez');
 
@@ -65,6 +105,18 @@ export default function App() {
 
   const [busyAction, setBusyAction] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [unlockedBadges, setUnlockedBadges] = useState<BadgeDefinition[]>([]);
+  const [syncMeta, setSyncMeta] = useState<DailySyncMeta>(() => loadDailySyncMeta());
+  const [syncRunning, setSyncRunning] = useState(false);
+  const [syncProgress, setSyncProgress] = useState<DailyLibraryProgress | null>(null);
+  const [reminderPrefs, setReminderPrefs] = useState<DailyReminderPrefs>(() => loadReminderPrefs());
+  const [reminderModalOpen, setReminderModalOpen] = useState(false);
+  const [wordleToday, setWordleToday] = useState(() => getWordleTodayStatus());
+
+  const handleUpdateReminderPrefs = (next: DailyReminderPrefs) => {
+    setReminderPrefs(next);
+    saveReminderPrefs(next);
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -76,16 +128,121 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  // Apply active theme to <html> cleanly (zero split-brain contrast bugs)
+  // Apply active theme to <html> cleanly (always boots as Orijinal Krem)
   useEffect(() => {
-    const themeMeta = THEME_OPTIONS.find((t) => t.name === profile.theme) || THEME_OPTIONS[0];
+    const themeMeta = THEME_OPTIONS.find((t) => t.name === activeTheme) || THEME_OPTIONS[0];
     document.documentElement.setAttribute('data-theme', themeMeta.name);
     if (themeMeta.isDark) {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
     }
-  }, [profile.theme]);
+  }, [activeTheme]);
+
+  // Pre-warm live web cover pools silently in background & run daily growing library sync once per day
+  useEffect(() => {
+    void fetchDeckCards('Film', 'Animasyon', 0, false);
+    void fetchDeckCards('Kitap', 'Roman', 0, false);
+    void fetchDeckCards('Film', 'Aksiyon', 0, false);
+    void fetchDeckCards('Dizi', 'Dram', 0, false);
+
+    if (shouldRunDailySync()) {
+      setSyncRunning(true);
+      void runDailyLibrarySync(fetchRawDeckForSync, {
+        onProgress: (p) => setSyncProgress(p),
+      })
+        .then((nextMeta) => {
+          setSyncMeta(nextMeta);
+          if (nextMeta.addedToday > 0) {
+            showToast(
+              `Günlük web taraması tamamlandı: kütüphaneye ${nextMeta.addedToday} yeni içerik eklendi.`
+            );
+          }
+        })
+        .finally(() => {
+          setSyncRunning(false);
+          setSyncProgress(null);
+        });
+    }
+  }, []);
+
+  // Register notification Service Worker and listen for notification clicks routing back into a tab
+  useEffect(() => {
+    void registerNotificationServiceWorker();
+
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onSwMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; tab?: string } | null;
+      if (data?.type === 'BOSLUK_OPEN_TAB' && (data.tab === 'wordle' || data.tab === 'explore')) {
+        setActiveTab(data.tab);
+        setSelectedCategory(null);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
+  }, []);
+
+  // Refresh today's Wordle completion status whenever returning to Keşfet
+  useEffect(() => {
+    if (activeTab === 'explore') {
+      setWordleToday(getWordleTodayStatus());
+    }
+  }, [activeTab]);
+
+  // Scheduled daily notification checker (fires once per day after chosen hour while app tab is open)
+  useEffect(() => {
+    if (!reminderPrefs.enabled) return;
+
+    const checkAndNotify = () => {
+      const latest = loadReminderPrefs();
+      if (!shouldFireScheduledNotification(latest)) return;
+      const msg = buildDailyReminderMessage(latest, syncMeta.addedToday);
+      void sendBrowserNotification({
+        title: msg.title,
+        body: msg.body,
+        tab: msg.tab,
+        onOpenTab: (tab) => {
+          setActiveTab(tab);
+          setSelectedCategory(null);
+        },
+      }).then((res) => {
+        if (res.delivered) {
+          const updated: DailyReminderPrefs = {
+            ...latest,
+            lastNotifiedDate: getTodayIso(),
+          };
+          setReminderPrefs(updated);
+          saveReminderPrefs(updated);
+        }
+      });
+    };
+
+    checkAndNotify();
+    const timer = window.setInterval(checkAndNotify, 60_000);
+    return () => window.clearInterval(timer);
+  }, [reminderPrefs.enabled, reminderPrefs.hour, reminderPrefs.minute, syncMeta.addedToday]);
+
+  const handleManualDailySync = async () => {
+    if (syncRunning) return;
+    setSyncRunning(true);
+    try {
+      const prevTotal = syncMeta.totalDiscovered;
+      const nextMeta = await runDailyLibrarySync(fetchRawDeckForSync, {
+        force: true,
+        onProgress: (p) => setSyncProgress(p),
+      });
+      setSyncMeta(nextMeta);
+      const gained = Math.max(0, nextMeta.totalDiscovered - prevTotal);
+      showToast(
+        gained > 0
+          ? `Web taraması bitti: ${gained} yeni içerik kütüphaneye eklendi (Toplam ${nextMeta.totalCatalogSize} kart).`
+          : `Kütüphane güncel (${nextMeta.totalCatalogSize} kart). Yarın tekrar otomatik taranacak.`
+      );
+    } finally {
+      setSyncRunning(false);
+      setSyncProgress(null);
+    }
+  };
 
   // Firebase Auth Readiness Gate + Firestore Hydration
   useEffect(() => {
@@ -140,6 +297,7 @@ export default function App() {
   };
 
   const handleSelectTheme = async (theme: ThemeName) => {
+    setActiveTheme(theme);
     const updated: UserProfileData = { ...profile, theme };
     setProfile(updated);
     if (authUser) {
@@ -164,49 +322,65 @@ export default function App() {
     setBusyAction(true);
     try {
       const existing = savedCards[card.id];
+      const prevUnlocked = new Set(
+        BADGE_DEFINITIONS.filter((b) => getBadgeProgress(b, profile, savedCards).unlocked).map(
+          (b) => b.id
+        )
+      );
+
+      let nextMap: Record<string, SavedCardRecord>;
+      let addedFav = false;
+
       if (authUser) {
         const result = await toggleFirestoreFavorite(authUser.uid, card, existing);
-        setSavedCards((prev) => {
-          const next = { ...prev };
-          if (!result) {
-            delete next[card.id];
-          } else {
-            next[card.id] = result;
-          }
-          return next;
-        });
-        showToast(result?.isFavorite ? 'Favorilere eklendi.' : 'Favorilerden çıkarıldı.');
+        nextMap = { ...savedCards };
+        if (!result) {
+          delete nextMap[card.id];
+        } else {
+          nextMap[card.id] = result;
+        }
+        addedFav = Boolean(result?.isFavorite);
+        setSavedCards(nextMap);
       } else {
-        setSavedCards((prev) => {
-          const next = { ...prev };
-          if (!existing) {
-            next[card.id] = {
-              ownerId: profile.uid,
-              cardId: card.id,
-              category: card.category,
-              subCategory: card.subCategory,
-              title: card.title,
-              duration: card.duration,
-              summary: card.summary,
-              backSummary: card.backSummary,
-              poster: card.poster || '',
-              isFavorite: true,
-              isCompleted: false,
-              completedAt: '',
-            };
-            showToast('Favorilere eklendi.');
+        nextMap = { ...savedCards };
+        if (!existing) {
+          nextMap[card.id] = {
+            ownerId: profile.uid,
+            cardId: card.id,
+            category: card.category,
+            subCategory: card.subCategory,
+            title: card.title,
+            duration: card.duration,
+            summary: card.summary,
+            backSummary: card.backSummary,
+            poster: card.poster || '',
+            isFavorite: true,
+            isCompleted: false,
+            completedAt: '',
+          };
+          addedFav = true;
+        } else {
+          const nextFav = !existing.isFavorite;
+          if (!nextFav && !existing.isCompleted) {
+            delete nextMap[card.id];
           } else {
-            const nextFav = !existing.isFavorite;
-            if (!nextFav && !existing.isCompleted) {
-              delete next[card.id];
-            } else {
-              next[card.id] = { ...existing, isFavorite: nextFav };
-            }
-            showToast(nextFav ? 'Favorilere eklendi.' : 'Favorilerden çıkarıldı.');
+            nextMap[card.id] = { ...existing, isFavorite: nextFav };
           }
-          saveGuestSavedCards(next);
-          return next;
-        });
+          addedFav = nextFav;
+        }
+        setSavedCards(nextMap);
+        saveGuestSavedCards(nextMap);
+      }
+
+      const newlyEarned = BADGE_DEFINITIONS.filter(
+        (b) => !prevUnlocked.has(b.id) && getBadgeProgress(b, profile, nextMap).unlocked
+      );
+
+      if (newlyEarned.length > 0) {
+        setUnlockedBadges((prev) => [...prev, ...newlyEarned]);
+        showToast(`Yeni rozet açıldı: ${newlyEarned.map((b) => b.name).join(', ')}`);
+      } else {
+        showToast(addedFav ? 'Favorilere eklendi.' : 'Favorilerden çıkarıldı.');
       }
     } finally {
       setBusyAction(false);
@@ -219,7 +393,7 @@ export default function App() {
 
     setBusyAction(true);
     try {
-      const outcome = applyCardCompletionProgress(profile, card.category, 25);
+      const outcome = applyCardCompletionProgress(profile, card.category, 25, savedCards);
       setProfile(outcome.nextProfile);
 
       if (authUser) {
@@ -251,6 +425,7 @@ export default function App() {
       }
 
       if (outcome.newlyUnlockedBadges.length > 0) {
+        setUnlockedBadges((prev) => [...prev, ...outcome.newlyUnlockedBadges]);
         const badgeNames = outcome.newlyUnlockedBadges.map((b) => b.name).join(', ');
         showToast(`+${outcome.xpEarned} XP · Yeni rozet açıldı: ${badgeNames}`);
       } else if (outcome.leveledUp) {
@@ -269,11 +444,22 @@ export default function App() {
     setSurpriseFlipped(false);
   };
 
-  const navigateTab = (tab: AppTab) => {
+  const navigateTab = (
+    tab: AppTab,
+    subTab: 'overview' | 'collection' | 'settings' = 'overview'
+  ) => {
     setActiveTab(tab);
+    if (tab === 'profile') {
+      setProfileSubTab(subTab);
+    }
     if (tab !== 'explore') {
       setSelectedCategory(null);
     }
+  };
+
+  const jumpToCategory = (category: CategoryName) => {
+    setActiveTab('explore');
+    setSelectedCategory(category);
   };
 
   const xpPercent = Math.min(100, Math.round((profile.xp / Math.max(1, profile.maxXp)) * 100));
@@ -283,7 +469,7 @@ export default function App() {
       className="min-h-screen flex flex-col pb-20 md:pb-0"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
-      {/* Top Bar Contract: Exactly 3 Zones separated by gap-8 */}
+      {/* Top Bar Contract: Exactly 3 Zones (Brand — 5 Single-Line Nav Links — 1 Primary Action) */}
       <header
         className="sticky top-0 z-30 border-b backdrop-blur-md"
         style={{
@@ -305,14 +491,15 @@ export default function App() {
             BOŞLUK
           </button>
 
-          {/* Zone 2: 4 Clean Single-Line Nav Links */}
+          {/* Zone 2: 5 Clean Single-Line Nav Links */}
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium">
             {(
               [
                 { id: 'explore', label: 'Keşfet' },
-                { id: 'collection', label: 'Koleksiyon' },
+                { id: 'wordle', label: 'Kelime' },
+                { id: 'badges', label: 'Rozetler' },
                 { id: 'profile', label: 'Profil' },
-                { id: 'settings', label: 'Ayarlar' },
+                { id: 'about', label: 'Hakkında' },
               ] as const
             ).map((item) => {
               const active = activeTab === item.id;
@@ -320,7 +507,7 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => navigateTab(item.id)}
+                  onClick={() => navigateTab(item.id, 'overview')}
                   className="py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors border-b-2"
                   style={{
                     color: active ? 'var(--text-primary)' : 'var(--text-muted)',
@@ -355,6 +542,76 @@ export default function App() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10">
         {activeTab === 'explore' && !selectedCategory && (
           <div className="space-y-10">
+            {/* Smart Daily Wordle In-App Notification Banner (shows until played or dismissed today) */}
+            {!wordleToday.playedToday && reminderPrefs.lastInAppDismissedDate !== getTodayIso() && (
+              <section
+                className="rounded-2xl border px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                style={{
+                  backgroundColor: 'var(--accent-soft)',
+                  borderColor: 'var(--accent)',
+                }}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
+                  >
+                    <BellRing className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold leading-tight">
+                      {wordleToday.currentStreak > 0
+                        ? `Günün kelimesi geldi! ${wordleToday.currentStreak} günlük serini koru`
+                        : 'Günün 5 harfli kelimesi geldi!'}
+                    </p>
+                    <p className="text-xs truncate mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                      6 denemede bugünkü Türkçe kelimeyi bul ve sıralamadaki yerini al.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => navigateTab('wordle')}
+                    className="min-h-[38px] px-4 py-1.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    style={{
+                      backgroundColor: '#538d4e',
+                      color: '#ffffff',
+                    }}
+                  >
+                    Hemen Oyna
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReminderModalOpen(true)}
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    Bildirim Kur
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Bugün için gizle"
+                    onClick={() =>
+                      handleUpdateReminderPrefs({
+                        ...reminderPrefs,
+                        lastInAppDismissedDate: getTodayIso(),
+                      })
+                    }
+                    className="min-h-[36px] min-w-[36px] rounded-xl inline-flex items-center justify-center cursor-pointer"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </section>
+            )}
+
             {/* Editorial Intro + Personal Progress Summary */}
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
               <div className="lg:col-span-7 space-y-3">
@@ -369,12 +626,12 @@ export default function App() {
                   className="text-sm sm:text-base leading-relaxed max-w-xl"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Sekiz farklı kategoriden bir deste seç, ayırabileceğin süreye göre filtrele ve
-                  kartı çevirip tariflerden egzersiz sayaçlarına kadar anında harekete geç.
+                  Sekiz kategorinin tamamı webden canlı kapaklar, film/dizi afişleri, görsel
+                  tarifler ve rehberlerle otomatik güncellenir. Süreni seç, kartı çevir ve başla.
                 </p>
               </div>
 
-              {/* Compact Quick Surprise & XP Panel */}
+              {/* Quick Surprise & Duration Panel */}
               <div
                 className="lg:col-span-5 rounded-2xl border p-5 space-y-4"
                 style={{
@@ -442,13 +699,13 @@ export default function App() {
             {/* 8 Category Discovery Grid */}
             <section className="space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-xl sm:text-2xl font-bold">Keşif Desteleri</h2>
+                <h2 className="font-display text-xl sm:text-2xl font-bold">Canlı Keşif Desteleri</h2>
                 <span className="font-mono-num text-xs" style={{ color: 'var(--text-muted)' }}>
-                  {CATEGORIES.length} kategori
+                  {CATEGORIES.length} kategori · Otomatik Web Güncellemesi
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {CATEGORIES.map((cat) => {
                   const doneInCat = profile.categoryCounts[cat.name] || 0;
                   return (
@@ -456,56 +713,159 @@ export default function App() {
                       key={cat.name}
                       type="button"
                       onClick={() => setSelectedCategory(cat.name)}
-                      className="group text-left rounded-2xl border p-5 flex flex-col justify-between min-h-[178px] cursor-pointer transition-all hover:-translate-y-0.5 focus-visible:outline-2"
+                      className="group text-left rounded-2xl border overflow-hidden flex flex-col cursor-pointer transition-transform duration-200 hover:-translate-y-1 focus-visible:outline-2"
                       style={{
                         backgroundColor: 'var(--bg-surface)',
                         borderColor: 'var(--border-hairline)',
+                        boxShadow: 'var(--card-shadow)',
                         outlineColor: 'var(--accent)',
                       }}
                     >
-                      <div>
-                        <div className="flex items-center justify-between mb-4">
-                          <div
-                            className="w-11 h-11 rounded-xl flex items-center justify-center"
-                            style={{
-                              backgroundColor: `${cat.accentTint}22`,
-                              color: cat.accentTint,
-                            }}
-                          >
-                            <CategoryIcon category={cat.name} className="w-5 h-5" />
+                      <CategoryBubbleVisual category={cat.name} accentTint={cat.accentTint} />
+
+                      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="font-display text-lg font-bold tracking-tight">
+                              {cat.name}
+                            </h3>
+                            <ArrowRight
+                              className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:translate-x-1"
+                              style={{ color: 'var(--text-muted)' }}
+                            />
                           </div>
-                          <ArrowRight
-                            className="w-4 h-4 transition-transform group-hover:translate-x-1"
-                            style={{ color: 'var(--text-muted)' }}
-                          />
+                          <p
+                            className="text-xs leading-relaxed mt-1.5 line-clamp-2"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            {cat.tagline}
+                          </p>
                         </div>
 
-                        <h3 className="font-display text-lg font-bold">{cat.name}</h3>
-                        <p
-                          className="text-xs leading-relaxed mt-1.5 line-clamp-2"
-                          style={{ color: 'var(--text-secondary)' }}
+                        <div
+                          className="pt-3 mt-4 border-t flex items-center justify-between text-xs font-mono-num"
+                          style={{
+                            borderColor: 'var(--border-hairline)',
+                            color: 'var(--text-muted)',
+                          }}
                         >
-                          {cat.tagline}
-                        </p>
-                      </div>
-
-                      <div
-                        className="pt-3 mt-4 border-t flex items-center justify-between text-xs font-mono-num"
-                        style={{
-                          borderColor: 'var(--border-hairline)',
-                          color: 'var(--text-muted)',
-                        }}
-                      >
-                        <span>
-                          {cat.subCategories.length} alt tür
-                          {cat.sourceType !== 'statik' ? ' · Canlı API' : ''}
-                        </span>
-                        <span>{doneInCat} tamamlandı</span>
+                          <span className="truncate">{cat.webSourceName}</span>
+                          <span className="shrink-0 ml-2">{doneInCat} tamamlandı</span>
+                        </div>
                       </div>
                     </button>
                   );
                 })}
               </div>
+            </section>
+            {/* Daily 5-Letter Wordle Quick-Launch Banner */}
+            <section
+              className="rounded-3xl border p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-strong)',
+                boxShadow: 'var(--card-shadow)',
+              }}
+            >
+              <div className="flex items-center gap-4">
+                <div className="grid grid-cols-5 gap-1 shrink-0" aria-hidden="true">
+                  {(['K', 'E', 'L', 'İ', 'M'] as const).map((ch, idx) => (
+                    <span
+                      key={idx}
+                      className="w-8 h-8 rounded-md font-display font-bold text-xs flex items-center justify-center text-white"
+                      style={{
+                        backgroundColor:
+                          idx === 0 || idx === 3
+                            ? '#538d4e'
+                            : idx === 1
+                            ? '#b59f3b'
+                            : '#52525b',
+                      }}
+                    >
+                      {ch}
+                    </span>
+                  ))}
+                </div>
+                <div>
+                  <p className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
+                    Günlük Seri · Arkadaş & Global Yarış
+                  </p>
+                  <h2 className="font-display text-lg sm:text-xl font-bold">
+                    Günün 5 Harfli Kelimesini Bul
+                  </h2>
+                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                    Her gün Türkçe sözlükten otomatik seçilen kelimeyle serini büyüt ve sıralamaya gir.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => navigateTab('wordle')}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer whitespace-nowrap"
+                style={{
+                  backgroundColor: '#538d4e',
+                  color: '#ffffff',
+                }}
+              >
+                <Grid3X3 className="w-4 h-4" />
+                Kelime Oyununu Aç
+              </button>
+            </section>
+
+            {/* Compact Daily Web Discovery & Growing Library Bar */}
+            <section
+              className="rounded-2xl border px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+              }}
+            >
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <div
+                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                >
+                  <Globe className={`w-4 h-4 ${syncRunning ? 'animate-spin' : ''}`} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                    <h3 className="font-display text-sm font-bold">
+                      Büyüyen Kütüphane
+                    </h3>
+                    <span className="font-mono-num text-xs font-semibold" style={{ color: 'var(--accent)' }}>
+                      {syncMeta.totalCatalogSize} kart
+                    </span>
+                    {syncMeta.addedToday > 0 && (
+                      <span className="font-mono-num text-xs" style={{ color: 'var(--success)' }}>
+                        +{syncMeta.addedToday} bugün eklendi
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                    {syncRunning && syncProgress
+                      ? `Taranıyor (${syncProgress.done}/${syncProgress.total}): ${syncProgress.currentLabel}...`
+                      : syncMeta.lastSyncDate
+                      ? `Son otomatik web taraması: ${syncMeta.lastSyncDate} · Her gün açılışta yeni içerikler eklenir`
+                      : '8 kategori her gün webden otomatik taranır ve eksik yeni içerikler kütüphaneye eklenir.'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={syncRunning}
+                onClick={() => void handleManualDailySync()}
+                className="min-h-[40px] px-4 py-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                style={{
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncRunning ? 'animate-spin' : ''}`} />
+                {syncRunning ? 'Taranıyor...' : "Şimdi Web'de Tara"}
+              </button>
             </section>
           </div>
         )}
@@ -521,16 +881,22 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'collection' && (
-          <CollectionView
+        {activeTab === 'wordle' && (
+          <WordleView
+            authUser={authUser}
+            profile={profile}
+            onSignIn={handleSignIn}
+            authBusy={authBusy}
+            onOpenReminders={() => setReminderModalOpen(true)}
+            remindersEnabled={reminderPrefs.enabled}
+          />
+        )}
+
+        {activeTab === 'badges' && (
+          <BadgesView
+            profile={profile}
             savedCards={savedCards}
-            onToggleFavorite={handleToggleFavorite}
-            onCompleteCard={handleCompleteCard}
-            onExploreStart={() => {
-              setActiveTab('explore');
-              setSelectedCategory(null);
-            }}
-            busyAction={busyAction}
+            onJumpToCategory={jumpToCategory}
           />
         )}
 
@@ -538,19 +904,83 @@ export default function App() {
           <ProfileView
             authUser={authUser}
             profile={profile}
+            activeTheme={activeTheme}
+            savedCards={savedCards}
+            reminderPrefs={reminderPrefs}
+            onUpdateReminderPrefs={handleUpdateReminderPrefs}
+            addedTodayCount={syncMeta.addedToday}
+            onOpenTab={(tab) => navigateTab(tab)}
+            initialSubTab={profileSubTab}
             onSignIn={handleSignIn}
             onSignOut={handleSignOut}
             onSaveProfile={handleSaveProfileDetails}
+            onSelectTheme={handleSelectTheme}
+            onToggleFavorite={handleToggleFavorite}
+            onCompleteCard={handleCompleteCard}
+            onExploreStart={() => {
+              setActiveTab('explore');
+              setSelectedCategory(null);
+            }}
+            onOpenBadges={() => navigateTab('badges')}
+            busyAction={busyAction}
             authBusy={authBusy}
           />
         )}
 
-        {activeTab === 'settings' && (
-          <SettingsView activeTheme={profile.theme} onSelectTheme={handleSelectTheme} />
+        {activeTab === 'about' && (
+          <AboutView
+            authUser={authUser}
+            profileUsername={profile.username}
+            onSignIn={handleSignIn}
+            authBusy={authBusy}
+          />
         )}
       </main>
 
-      {/* Mobile Fixed Bottom Navigation Bar (Natural Thumb Zone, >= 44px targets) */}
+      {/* Quiet Editorial Footer (Desktop) */}
+      <footer
+        className="hidden md:block border-t mt-8"
+        style={{ borderColor: 'var(--border-hairline)' }}
+      >
+        <div
+          className="max-w-7xl mx-auto px-6 lg:px-8 py-5 flex items-center justify-between text-xs"
+          style={{ color: 'var(--text-muted)' }}
+        >
+          <span>BOŞLUK · Yüksel Kaya (dev.)</span>
+          <div className="flex items-center gap-6">
+            <button
+              type="button"
+              onClick={() => navigateTab('profile', 'collection')}
+              className="hover:underline cursor-pointer"
+            >
+              Koleksiyon
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTab('profile', 'settings')}
+              className="hover:underline cursor-pointer"
+            >
+              Tema & Ayarlar
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTab('badges')}
+              className="hover:underline cursor-pointer"
+            >
+              Rozetler
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTab('about')}
+              className="hover:underline cursor-pointer"
+            >
+              Hakkında & Kahve Desteği
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      {/* Mobile Fixed Bottom Navigation Bar (5 Thumb-Friendly Tabs) */}
       <nav
         aria-label="Mobil Gezinme"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t backdrop-blur-md"
@@ -559,13 +989,14 @@ export default function App() {
           borderColor: 'var(--border-hairline)',
         }}
       >
-        <div className="grid grid-cols-4 h-15">
+        <div className="grid grid-cols-5 h-15">
           {(
             [
               { id: 'explore', label: 'Keşfet', Icon: Compass },
-              { id: 'collection', label: 'Koleksiyon', Icon: Bookmark },
+              { id: 'wordle', label: 'Kelime', Icon: Grid3X3 },
+              { id: 'badges', label: 'Rozetler', Icon: Award },
               { id: 'profile', label: 'Profil', Icon: UserIcon },
-              { id: 'settings', label: 'Ayarlar', Icon: Settings },
+              { id: 'about', label: 'Hakkında', Icon: Info },
             ] as const
           ).map(({ id, label, Icon }) => {
             const active = activeTab === id;
@@ -573,12 +1004,12 @@ export default function App() {
               <button
                 key={id}
                 type="button"
-                onClick={() => navigateTab(id)}
+                onClick={() => navigateTab(id, 'overview')}
                 className="min-h-[48px] flex flex-col items-center justify-center gap-1 cursor-pointer"
                 style={{ color: active ? 'var(--accent)' : 'var(--text-muted)' }}
               >
                 <Icon className="w-5 h-5" />
-                <span className="text-[11px] font-medium whitespace-nowrap">{label}</span>
+                <span className="text-[10px] font-medium whitespace-nowrap">{label}</span>
               </button>
             );
           })}
@@ -647,6 +1078,27 @@ export default function App() {
             />
           </div>
         </div>
+      )}
+
+      {/* Steam-Style Badge Unlock Celebration Popup */}
+      {unlockedBadges.length > 0 && (
+        <BadgeUnlockModal
+          badges={unlockedBadges}
+          onClose={() => setUnlockedBadges([])}
+          onViewAllBadges={() => navigateTab('badges')}
+        />
+      )}
+
+      {/* Daily Notifications & Reminder Settings Modal */}
+      {reminderModalOpen && (
+        <DailyReminderModal
+          prefs={reminderPrefs}
+          onUpdatePrefs={handleUpdateReminderPrefs}
+          addedTodayCount={syncMeta.addedToday}
+          onOpenTab={(tab) => navigateTab(tab)}
+          onFeedback={showToast}
+          onClose={() => setReminderModalOpen(false)}
+        />
       )}
 
       {/* Subtle Feedback Toast */}

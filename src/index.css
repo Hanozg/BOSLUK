@@ -2,28 +2,6 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root,
-[data-theme="Gece Moru"] {
-  --bg-canvas: #13141f;
-  --bg-surface: #1c1e2e;
-  --bg-subtle: #25283d;
-  --bg-input: #171927;
-  --border-hairline: rgba(255, 255, 255, 0.1);
-  --border-strong: rgba(192, 132, 252, 0.42);
-  --text-primary: #f4f5fa;
-  --text-secondary: #c4c8df;
-  --text-muted: #9399b8;
-  --accent: #c084fc;
-  --accent-hover: #d8b4fe;
-  --accent-soft: rgba(192, 132, 252, 0.14);
-  --accent-contrast: #140821;
-  --secondary-accent: #e879f9;
-  --success: #4ade80;
-  --warning: #fbbf24;
-  --danger: #f87171;
-  --card-shadow: 0 20px 44px -22px rgba(0, 0, 0, 0.65);
-  color-scheme: dark;
-}
-
 [data-theme="Orijinal Krem"] {
   --bg-canvas: #faf7f2;
   --bg-surface: #ffffff;
@@ -44,6 +22,28 @@
   --danger: #b91c1c;
   --card-shadow: 0 18px 36px -22px rgba(45, 24, 18, 0.22);
   color-scheme: light;
+}
+
+[data-theme="Gece Moru"] {
+  --bg-canvas: #13141f;
+  --bg-surface: #1c1e2e;
+  --bg-subtle: #25283d;
+  --bg-input: #171927;
+  --border-hairline: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(192, 132, 252, 0.42);
+  --text-primary: #f4f5fa;
+  --text-secondary: #c4c8df;
+  --text-muted: #9399b8;
+  --accent: #c084fc;
+  --accent-hover: #d8b4fe;
+  --accent-soft: rgba(192, 132, 252, 0.14);
+  --accent-contrast: #140821;
+  --secondary-accent: #e879f9;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --card-shadow: 0 20px 44px -22px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
 }
 
 [data-theme="Siber Mavi"] {
@@ -143,4 +143,44 @@
 .bosluk-scroll::-webkit-scrollbar-thumb {
   background: var(--border-hairline);
   border-radius: 999px;
+}
+
+/* Celebratory Steam-style badge unlock animation */
+@keyframes badgePopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(14px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.03) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes badgeFloatGlow {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.badge-pop-in {
+  animation: badgePopIn 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.badge-shine-ring {
+  animation: badgeFloatGlow 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-pop-in,
+  .badge-shine-ring {
+    animation: none;
+  }
 }
