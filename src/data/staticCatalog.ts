@@ -1,4 +1,4 @@
-import type { ActivityCard, CategoryName } from '../types/bosluk';
+import type { ActivityCard, CategoryName, ThemeName } from '../types/bosluk';
 
 export const EDITORIAL_COVERS = {
   chess: '/src/assets/images/chess_editorial_cover_1797772710153.jpg',
@@ -17,6 +17,97 @@ export const CATEGORY_BUBBLE_IMAGES: Partial<Record<CategoryName, string>> = {
   Sudoku: '/src/assets/images/lofi_cat_sudoku_v2_1797920520191.jpg',
   Örgü: '/src/assets/images/lofi_cat_orgu_1797920488434.jpg',
   'Anime & Manga': '/src/assets/images/lofi_cat_anime_1797923500137.jpg',
+};
+
+export const THEME_CATEGORY_IMAGES: Record<ThemeName, Record<CategoryName, string>> = {
+  'Orijinal Krem': {
+    Kitap: '/src/assets/images/lofi_cat_kitap_1797920472141.jpg',
+    Film: '/src/assets/images/lofi_cat_film_1797920473084.jpg',
+    Dizi: '/src/assets/images/lofi_cat_dizi_1797920473772.jpg',
+    Yemek: '/src/assets/images/lofi_cat_yemek_1797920473916.jpg',
+    Satranç: '/src/assets/images/lofi_cat_satranc_1797920488351.jpg',
+    Spor: '/src/assets/images/lofi_cat_spor_1797920487434.jpg',
+    Sudoku: '/src/assets/images/lofi_cat_sudoku_v2_1797920520191.jpg',
+    Örgü: '/src/assets/images/lofi_cat_orgu_1797920488434.jpg',
+    'Anime & Manga': '/src/assets/images/lofi_cat_anime_1797923500137.jpg',
+  },
+  Cyberpunk: {
+    Kitap: '/src/assets/images/tcat_cyberpunk_kitap.jpg',
+    Film: '/src/assets/images/tcat_cyberpunk_film.jpg',
+    Dizi: '/src/assets/images/tcat_cyberpunk_dizi.jpg',
+    Yemek: '/src/assets/images/tcat_cyberpunk_yemek.jpg',
+    Satranç: '/src/assets/images/tcat_cyberpunk_satranc.jpg',
+    Spor: '/src/assets/images/tcat_cyberpunk_spor.jpg',
+    Sudoku: '/src/assets/images/tcat_cyberpunk_sudoku.jpg',
+    Örgü: '/src/assets/images/tcat_cyberpunk_orgu.jpg',
+    'Anime & Manga': '/src/assets/images/tcat_cyberpunk_anime.jpg',
+  },
+  'Anime Sakura': {
+    Kitap: '/src/assets/images/tcat_anime_sakura_kitap.jpg',
+    Film: '/src/assets/images/tcat_anime_sakura_film.jpg',
+    Dizi: '/src/assets/images/tcat_anime_sakura_dizi.jpg',
+    Yemek: '/src/assets/images/tcat_anime_sakura_yemek.jpg',
+    Satranç: '/src/assets/images/tcat_anime_sakura_satranc.jpg',
+    Spor: '/src/assets/images/tcat_anime_sakura_spor.jpg',
+    Sudoku: '/src/assets/images/tcat_anime_sakura_sudoku.jpg',
+    Örgü: '/src/assets/images/tcat_anime_sakura_orgu.jpg',
+    'Anime & Manga': '/src/assets/images/tcat_anime_sakura_anime.jpg',
+  },
+  'Savaş & Çelik': {
+    Kitap: '/src/assets/images/tcat_savas_celik_kitap.jpg',
+    Film: '/src/assets/images/tcat_savas_celik_film.jpg',
+    Dizi: '/src/assets/images/tcat_savas_celik_dizi.jpg',
+    Yemek: '/src/assets/images/tcat_savas_celik_yemek.jpg',
+    Satranç: '/src/assets/images/tcat_savas_celik_satranc.jpg',
+    Spor: '/src/assets/images/tcat_savas_celik_spor.jpg',
+    Sudoku: '/src/assets/images/tcat_savas_celik_sudoku.jpg',
+    Örgü: '/src/assets/images/tcat_savas_celik_orgu.jpg',
+    'Anime & Manga': '/src/assets/images/tcat_savas_celik_anime.jpg',
+  },
+  'Cozy Lo-Fi': {
+    Kitap: '/src/assets/images/tcat_cozy_lofi_kitap.jpg',
+    Film: '/src/assets/images/tcat_cozy_lofi_film.jpg',
+    Dizi: '/src/assets/images/tcat_cozy_lofi_dizi.jpg',
+    Yemek: '/src/assets/images/tcat_cozy_lofi_yemek.jpg',
+    Satranç: '/src/assets/images/tcat_cozy_lofi_satranc.jpg',
+    Spor: '/src/assets/images/tcat_cozy_lofi_spor.jpg',
+    Sudoku: '/src/assets/images/tcat_cozy_lofi_sudoku.jpg',
+    Örgü: '/src/assets/images/tcat_cozy_lofi_orgu.jpg',
+    'Anime & Manga': '/src/assets/images/tcat_cozy_lofi_anime.jpg',
+  },
+  'Aşk & Romantik': {
+    Kitap: '/src/assets/images/tcat_ask_romantik_kitap.jpg',
+    Film: '/src/assets/images/tcat_ask_romantik_film.jpg',
+    Dizi: '/src/assets/images/tcat_ask_romantik_dizi.jpg',
+    Yemek: '/src/assets/images/tcat_ask_romantik_yemek.jpg',
+    Satranç: '/src/assets/images/tcat_ask_romantik_satranc.jpg',
+    Spor: '/src/assets/images/tcat_ask_romantik_spor.jpg',
+    Sudoku: '/src/assets/images/tcat_ask_romantik_sudoku.jpg',
+    Örgü: '/src/assets/images/tcat_ask_romantik_orgu.jpg',
+    'Anime & Manga': '/src/assets/images/tcat_ask_romantik_anime.jpg',
+  },
+  'Gece Moru': {
+    Kitap: '/src/assets/images/tcat_gece_moru_kitap.jpg',
+    Film: '/src/assets/images/tcat_gece_moru_film.jpg',
+    Dizi: '/src/assets/images/tcat_gece_moru_dizi.jpg',
+    Yemek: '/src/assets/images/tcat_gece_moru_yemek.jpg',
+    Satranç: '/src/assets/images/tcat_gece_moru_satranc.jpg',
+    Spor: '/src/assets/images/tcat_gece_moru_spor.jpg',
+    Sudoku: '/src/assets/images/tcat_gece_moru_sudoku.jpg',
+    Örgü: '/src/assets/images/tcat_gece_moru_orgu.jpg',
+    'Anime & Manga': '/src/assets/images/tcat_gece_moru_anime.jpg',
+  },
+  'Siber Mavi': {
+    Kitap: '/src/assets/images/bubble_cat_kitap_1797773666322.jpg',
+    Film: '/src/assets/images/bubble_cat_film_1797773666163.jpg',
+    Dizi: '/src/assets/images/bubble_cat_dizi_1797773668633.jpg',
+    Yemek: '/src/assets/images/bubble_cat_yemek_1797773669674.jpg',
+    Satranç: '/src/assets/images/chess_editorial_cover_1797772710153.jpg',
+    Spor: '/src/assets/images/sport_editorial_cover_1797772710451.jpg',
+    Sudoku: '/src/assets/images/sudoku_editorial_cover_1797772710594.jpg',
+    Örgü: '/src/assets/images/knitting_editorial_cover_1797772712307.jpg',
+    'Anime & Manga': '/src/assets/images/tcat_cyberpunk_anime.jpg',
+  },
 };
 
 export interface CategoryDefinition {

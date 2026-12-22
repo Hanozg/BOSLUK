@@ -1,16 +1,25 @@
-import { useState } from 'react';
-import { CATEGORY_BUBBLE_IMAGES } from '../data/staticCatalog';
-import type { CategoryName } from '../types/bosluk';
+import { useEffect, useState } from 'react';
+import { CATEGORY_BUBBLE_IMAGES, THEME_CATEGORY_IMAGES } from '../data/staticCatalog';
+import type { CategoryName, ThemeName } from '../types/bosluk';
 import { CategoryIcon } from './CardArtwork';
 
 interface CategoryBubbleVisualProps {
   category: CategoryName;
   accentTint: string;
+  theme?: ThemeName;
 }
 
-export function CategoryBubbleVisual({ category, accentTint }: CategoryBubbleVisualProps) {
+export function CategoryBubbleVisual({
+  category,
+  accentTint,
+  theme = 'Orijinal Krem',
+}: CategoryBubbleVisualProps) {
+  const imageUrl = THEME_CATEGORY_IMAGES[theme]?.[category] || CATEGORY_BUBBLE_IMAGES[category];
   const [imgFailed, setImgFailed] = useState(false);
-  const imageUrl = CATEGORY_BUBBLE_IMAGES[category];
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [imageUrl]);
 
   return (
     <div
@@ -21,13 +30,14 @@ export function CategoryBubbleVisual({ category, accentTint }: CategoryBubbleVis
     >
       {imageUrl && !imgFailed ? (
         <img
+          key={imageUrl}
           src={imageUrl}
-          alt={`${category} temalı kapak illüstrasyonu`}
+          alt={`${category} - ${theme} temalı kapak illüstrasyonu`}
           referrerPolicy="no-referrer"
-          loading="lazy"
+          loading="eager"
           onError={() => setImgFailed(true)}
           style={{ filter: 'var(--cat-img-filter, none)' }}
-          className="w-full h-full object-cover transition-all duration-500 ease-out group-hover:scale-[1.045]"
+          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
         />
       ) : (
         <div
@@ -38,10 +48,10 @@ export function CategoryBubbleVisual({ category, accentTint }: CategoryBubbleVis
         </div>
       )}
 
-      {/* Theme-driven atmosphere overlay & subtle texture/scanlines */}
+      {/* Subtle theme-matched edge vignette & inner border ring */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 transition-all duration-500"
+        className="pointer-events-none absolute inset-0 transition-all duration-300"
         style={{ background: 'var(--cat-overlay)' }}
       />
       <div

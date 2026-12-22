@@ -743,7 +743,11 @@ export default function App() {
                         outlineColor: 'var(--accent)',
                       }}
                     >
-                      <CategoryBubbleVisual category={cat.name} accentTint={cat.accentTint} />
+                      <CategoryBubbleVisual
+                        category={cat.name}
+                        accentTint={cat.accentTint}
+                        theme={activeTheme}
+                      />
 
                       <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
                         <div>
