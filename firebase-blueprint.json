@@ -39,10 +39,15 @@
             "Cozy Lo-Fi",
             "Aşk & Romantik",
             "Gece Moru",
-            "Siber Mavi"
+            "Siber Mavi",
+            "Yılbaşı"
           ],
           "maxLength": 32,
           "description": "Active visual theme palette."
+        },
+        "hasCustomTheme": {
+          "type": "boolean",
+          "description": "True when the user explicitly chose and saved a personal theme, preventing global defaultTheme updates from overriding it."
         },
         "xp": {
           "type": "number",
@@ -122,7 +127,7 @@
         },
         "category": {
           "type": "string",
-          "enum": ["Kitap", "Film", "Dizi", "Satranç", "Yemek", "Spor", "Sudoku", "Örgü", "Anime & Manga"],
+          "enum": ["Kitap", "Film", "Dizi", "Satranç", "Yemek", "Spor", "Sudoku", "Örgü", "Anime & Manga", "Müzik"],
           "maxLength": 32,
           "description": "Primary discovery category."
         },
@@ -393,7 +398,7 @@
         },
         "topic": {
           "type": "string",
-          "enum": ["Genel", "Kitap", "Film", "Dizi", "Anime & Manga", "Yemek", "Satranç", "Spor", "Sudoku", "Örgü"],
+          "enum": ["Genel", "Kitap", "Müzik", "Film", "Dizi", "Anime & Manga", "Yemek", "Satranç", "Spor", "Sudoku", "Örgü"],
           "maxLength": 24,
           "description": "Recommendation category tag."
         },
@@ -458,6 +463,653 @@
         }
       },
       "required": ["uid", "username", "level", "isOnline", "lastSeenAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Friend relationship, pending PM request, and latest private message preview shared strictly between two participants.",
+      "type": "object",
+      "properties": {
+        "pairId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Deterministic sorted pair identifier matching the document ID."
+        },
+        "users": {
+          "type": "array",
+          "description": "Strictly sorted array containing exactly the two participant Firebase Auth UIDs."
+        },
+        "requesterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the member who sent the latest friend/PM request."
+        },
+        "requesterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name of the requester."
+        },
+        "requesterLevel": {
+          "type": "number",
+          "description": "Level of the requester (1..999)."
+        },
+        "recipientUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the member receiving the request."
+        },
+        "recipientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name of the recipient."
+        },
+        "recipientLevel": {
+          "type": "number",
+          "description": "Level of the recipient (1..999)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined", "blocked"],
+          "maxLength": 16,
+          "description": "Current friendship/PM request state."
+        },
+        "lastMessageText": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Short preview snippet of the latest private message."
+        },
+        "lastMessageSenderUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the sender of the latest private message, or empty string."
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest private message or request."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "pairId",
+        "users",
+        "requesterUid",
+        "requesterName",
+        "requesterLevel",
+        "recipientUid",
+        "recipientName",
+        "recipientLevel",
+        "status",
+        "lastMessageText",
+        "lastMessageSenderUid",
+        "lastMessageAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrivateMessage": {
+      "title": "PrivateMessage",
+      "description": "One-on-one private chat message exchanged between two accepted friends.",
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Sanitized message document ID."
+        },
+        "pairId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent friendship document ID."
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the message author."
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name of the author."
+        },
+        "senderLevel": {
+          "type": "number",
+          "description": "Author's level badge (1..999)."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Private message content."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when sent."
+        }
+      },
+      "required": ["messageId", "pairId", "senderUid", "senderName", "senderLevel", "text", "createdAt"]
+    },
+    "ContentSubmission": {
+      "title": "ContentSubmission",
+      "description": "Member-submitted recommendation for an obscure masterpiece, original work (e.g., own book or music), or special request awaiting admin approval before public display.",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Sanitized document ID."
+        },
+        "submitterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the submitting member."
+        },
+        "submitterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Public display name of the submitting member."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Kitap", "Film", "Dizi", "Satranç", "Yemek", "Spor", "Sudoku", "Örgü", "Anime & Manga", "Müzik"],
+          "maxLength": 32,
+          "description": "Target category for the submission."
+        },
+        "subCategory": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Target subcategory or genre."
+        },
+        "submissionType": {
+          "type": "string",
+          "enum": ["hidden_gem", "own_work", "special_request"],
+          "maxLength": 24,
+          "description": "Whether this is an obscure recommendation, the member's own work, or a special request."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Title of the book, song, album, film, or project."
+        },
+        "creatorName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional author, musician, or director name."
+        },
+        "duration": {
+          "type": "string",
+          "enum": ["15-30 Dakika", "30-45 Dakika", "1-2 Saat", "Tüm Gün!"],
+          "maxLength": 40,
+          "description": "Estimated activity duration."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "Short front-face summary."
+        },
+        "backSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Detailed description explaining why it belongs on BOŞLUK."
+        },
+        "poster": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional HTTPS cover image URL."
+        },
+        "externalUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional HTTPS reference link (Bandcamp, Wattpad, YouTube, etc.)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "maxLength": 16,
+          "description": "Moderation status controlled strictly by admin."
+        },
+        "reviewNote": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional admin feedback note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when submitted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "submissionId",
+        "submitterUid",
+        "submitterName",
+        "category",
+        "subCategory",
+        "submissionType",
+        "title",
+        "creatorName",
+        "duration",
+        "summary",
+        "backSummary",
+        "poster",
+        "externalUrl",
+        "status",
+        "reviewNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StaffRole": {
+      "title": "StaffRole",
+      "description": "Delegated moderation or administration role assigned strictly by the super admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the assigned staff member."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Public display name of the staff member."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["mod", "admin"],
+          "maxLength": 16,
+          "description": "Delegated authority tier: mod (moderator) or admin."
+        },
+        "assignedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the super admin who assigned this role."
+        },
+        "assignedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name of the assigner."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when assigned."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": ["uid", "username", "role", "assignedByUid", "assignedByName", "createdAt", "updatedAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Global forum-style editable site text, announcement banner, and category taglines updated live for all users by moderators or admins.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "enum": ["global"],
+          "maxLength": 16,
+          "description": "Singleton config document ID."
+        },
+        "siteTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Main brand title shown in header/sidebar."
+        },
+        "heroTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Main heading on the Keşfet homepage."
+        },
+        "heroSubtitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 320,
+          "description": "Editable subtitle below the homepage heading."
+        },
+        "announcementText": {
+          "type": "string",
+          "maxLength": 280,
+          "description": "Optional global announcement message."
+        },
+        "announcementEnabled": {
+          "type": "boolean",
+          "description": "Whether the global announcement banner is visible to all users."
+        },
+        "categoryTaglines": {
+          "type": "object",
+          "description": "Optional per-category tagline overrides."
+        },
+        "footerText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Editable footer attribution text."
+        },
+        "chatClearMinutes": {
+          "type": "integer",
+          "description": "Optional global chat auto-clear interval in minutes (1 to 1440, default 10), configurable by moderators and admins."
+        },
+        "defaultTheme": {
+          "type": "string",
+          "enum": [
+            "Orijinal Krem",
+            "Cyberpunk",
+            "Anime Sakura",
+            "Savaş & Çelik",
+            "Cozy Lo-Fi",
+            "Aşk & Romantik",
+            "Gece Moru",
+            "Siber Mavi",
+            "Yılbaşı"
+          ],
+          "maxLength": 32,
+          "description": "Optional default starting theme applied to guests and users who have not saved a custom theme; editable only by admins."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the staff member who made the last edit."
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name of the last editor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest global edit."
+        }
+      },
+      "required": [
+        "configId",
+        "siteTitle",
+        "heroTitle",
+        "heroSubtitle",
+        "announcementText",
+        "announcementEnabled",
+        "categoryTaglines",
+        "footerText",
+        "updatedByUid",
+        "updatedByName",
+        "updatedAt"
+      ]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "A private dated diary/agenda entry kept strictly inside the owner's personal user subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "ISO date key YYYY-MM-DD matching the document ID."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional short headline for the diary page."
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 6000,
+          "description": "Body text of the user's diary note."
+        },
+        "mood": {
+          "type": "string",
+          "enum": ["", "mutlu", "sakin", "dusunce", "ilham", "yorgun"],
+          "maxLength": 16,
+          "description": "Optional mood tag selected for the day."
+        },
+        "writingMode": {
+          "type": "string",
+          "enum": ["handwritten", "plain"],
+          "maxLength": 16,
+          "description": "Preferred visual script mode for reading/writing this entry."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest save."
+        }
+      },
+      "required": [
+        "ownerId",
+        "dateKey",
+        "title",
+        "content",
+        "mood",
+        "writingMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatBan": {
+      "title": "ChatBan",
+      "description": "Moderation ban record preventing abusive users from posting in global community chat until expiry or unban.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the banned user."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name of the banned user."
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Short moderation reason explaining the ban."
+        },
+        "bannedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the moderator or admin who issued the ban."
+        },
+        "bannedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name of the moderator or admin."
+        },
+        "isPermanent": {
+          "type": "boolean",
+          "description": "Whether the ban has no automatic expiration."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when a temporary ban expires."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the ban was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "reason",
+        "bannedByUid",
+        "bannedByName",
+        "isPermanent",
+        "expiresAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CardOverride": {
+      "title": "CardOverride",
+      "description": "Global moderator/admin edit or soft-deletion (hide) override for any discovery card inside a category or subcategory.",
+      "type": "object",
+      "properties": {
+        "cardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Sanitized card identifier matching the document ID."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Kitap", "Film", "Dizi", "Satranç", "Yemek", "Spor", "Sudoku", "Örgü", "Anime & Manga", "Müzik"],
+          "maxLength": 32,
+          "description": "Category containing the card."
+        },
+        "subCategory": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Optional replacement subcategory name."
+        },
+        "hidden": {
+          "type": "boolean",
+          "description": "When true, the card is hidden globally for all users."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional replacement title."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Optional replacement front summary."
+        },
+        "backSummary": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Optional replacement back description."
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional replacement duration label or empty string."
+        },
+        "metaNote": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional replacement metadata footer note."
+        },
+        "poster": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional replacement HTTPS image URL."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the moderator or admin who saved the override."
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name of the moderator or admin."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest override update."
+        }
+      },
+      "required": [
+        "cardId",
+        "category",
+        "subCategory",
+        "hidden",
+        "title",
+        "summary",
+        "backSummary",
+        "duration",
+        "metaNote",
+        "poster",
+        "updatedByUid",
+        "updatedByName",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -469,6 +1121,10 @@
       "schema": { "$ref": "#/entities/SavedCard" },
       "description": "Subcollection of a user's favorited and completed BOŞLUK activity cards."
     },
+    "/users/{userId}/journalEntries/{dateKey}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "Private owner-only dated diary and agenda notes."
+    },
     "/contactMessages/{messageId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },
       "description": "Support & coffee messages sent to Yüksel Kaya, readable by the developer admin and the original sender."
@@ -479,11 +1135,39 @@
     },
     "/communityMessages/{messageId}": {
       "schema": { "$ref": "#/entities/CommunityMessage" },
-      "description": "Real-time global community recommendation chat messages for signed-in members."
+      "description": "Real-time global community recommendation chat messages for signed-in members; messages auto-expire every 10 minutes."
     },
     "/communityPresence/{userId}": {
       "schema": { "$ref": "#/entities/CommunityPresence" },
       "description": "Lightweight online presence heartbeats showing active chat members and their levels."
+    },
+    "/chatBans/{userId}": {
+      "schema": { "$ref": "#/entities/ChatBan" },
+      "description": "Moderation bans restricting abusive users from posting in global community chat."
+    },
+    "/friendships/{pairId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Friend relationships and PM request states visible strictly to the two participating users."
+    },
+    "/friendships/{pairId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/PrivateMessage" },
+      "description": "Private 1-on-1 chat messages strictly accessible only when the parent friendship status is accepted."
+    },
+    "/contentSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/ContentSubmission" },
+      "description": "Member-submitted recommendations and original works; approved entries are publicly displayed while pending/rejected items are restricted to the submitter and staff."
+    },
+    "/staffRoles/{userId}": {
+      "schema": { "$ref": "#/entities/StaffRole" },
+      "description": "Delegated moderator and admin role assignments controlled strictly by the super admin."
+    },
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Publicly readable singleton global category taglines and announcements editable in real time by moderators and admins."
+    },
+    "/cardOverrides/{cardId}": {
+      "schema": { "$ref": "#/entities/CardOverride" },
+      "description": "Global per-card edits and soft-deletes (hides) managed by moderators and admins inside categories and subcategories."
     }
   }
 }

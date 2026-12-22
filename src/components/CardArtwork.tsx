@@ -6,6 +6,7 @@ import {
   Dumbbell,
   Film,
   Grid3X3,
+  Music,
   Scissors,
   Sparkles,
   Star,
@@ -29,6 +30,7 @@ const CATEGORY_GRADIENTS: Record<CategoryName, [string, string, string]> = {
   Sudoku: ['#1B1F4A', '#3730A3', '#818CF8'],
   Örgü: ['#3F161E', '#9F1239', '#FB7185'],
   'Anime & Manga': ['#2D1B3D', '#6B2B5C', '#E879A9'],
+  Müzik: ['#102A2E', '#0F4C5C', '#2DD4BF'],
 };
 
 export function CategoryIcon({
@@ -57,6 +59,8 @@ export function CategoryIcon({
       return <Scissors className={className} />;
     case 'Anime & Manga':
       return <Sparkles className={className} />;
+    case 'Müzik':
+      return <Music className={className} />;
   }
 }
 
@@ -154,7 +158,8 @@ export const CardArtwork: React.FC<CardArtworkProps> = ({
     card.category === 'Kitap' ||
     card.category === 'Film' ||
     card.category === 'Dizi' ||
-    card.category === 'Anime & Manga';
+    card.category === 'Anime & Manga' ||
+    card.category === 'Müzik';
 
   const effectiveRating = card.rating ?? liveBookRating;
   const effectiveScale = card.rating !== undefined ? card.ratingScale || 10 : liveBookRating !== undefined ? 5 : undefined;

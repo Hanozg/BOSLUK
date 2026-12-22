@@ -274,6 +274,40 @@
   color-scheme: dark;
 }
 
+[data-theme="Yılbaşı"] {
+  --bg-canvas: #091512;
+  --bg-surface: rgba(16, 34, 28, 0.89);
+  --bg-subtle: rgba(24, 48, 39, 0.9);
+  --bg-input: rgba(11, 25, 20, 0.94);
+  --border-hairline: rgba(245, 196, 81, 0.2);
+  --border-strong: rgba(245, 196, 81, 0.5);
+  --text-primary: #fbf7ed;
+  --text-secondary: #dce8e1;
+  --text-muted: #9ab3a7;
+  --accent: #f5c451;
+  --accent-hover: #fadb82;
+  --accent-soft: rgba(245, 196, 81, 0.14);
+  --accent-contrast: #14221b;
+  --secondary-accent: #dc2626;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --card-shadow: 0 22px 46px -20px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(245, 196, 81, 0.14);
+  --site-backdrop-opacity: 0.46;
+  --site-scrim: radial-gradient(circle at 20% 10%, rgba(245, 196, 81, 0.14), transparent 44%), radial-gradient(circle at 84% 16%, rgba(220, 38, 38, 0.12), transparent 44%), linear-gradient(180deg, rgba(9, 21, 18, 0.56) 0%, rgba(9, 21, 18, 0.82) 100%);
+  --cat-img-filter: none;
+  --cat-overlay: linear-gradient(to top, rgba(9, 21, 18, 0.34) 0%, transparent 48%, rgba(245, 196, 81, 0.1) 100%);
+  --cat-ring: rgba(245, 196, 81, 0.3);
+  --cat-scanlines: none;
+  --chat-btn-bg: linear-gradient(135deg, #991b1b 0%, #166534 56%, #d97706 100%);
+  --chat-btn-color: #fffdf7;
+  --chat-btn-border: rgba(245, 196, 81, 0.55);
+  --chat-btn-shadow: 0 12px 28px -6px rgba(153, 27, 27, 0.45), 0 0 18px -6px rgba(245, 196, 81, 0.35);
+  --chat-panel-bg: rgba(13, 28, 23, 0.96);
+  --chat-header-bg: linear-gradient(90deg, rgba(153, 27, 27, 0.28), rgba(22, 101, 52, 0.38), rgba(217, 119, 6, 0.22));
+  color-scheme: dark;
+}
+
 @layer base {
   html {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
@@ -384,9 +418,304 @@
   animation: badgeFloatGlow 2.4s ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .badge-pop-in,
-  .badge-shine-ring {
-    animation: none;
+/* ==========================================
+   Ajanda / Günlük (Fairytale Slow 3D Opening & Silky Fountain Pen)
+   ========================================== */
+.font-handwriting {
+  font-family: 'Caveat', 'Cormorant Garamond', cursive;
+}
+
+.font-journal-serif {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.journal-scene {
+  perspective: 2600px;
+}
+
+.journal-cover-hinge {
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition: transform 1680ms cubic-bezier(0.22, 0.78, 0.18, 1),
+    box-shadow 1680ms cubic-bezier(0.22, 0.78, 0.18, 1);
+  will-change: transform;
+}
+
+.journal-cover-hinge.is-open {
+  transform: rotateY(-172deg);
+}
+
+.journal-cover-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.journal-cover-inside {
+  transform: rotateY(180deg);
+}
+
+/* Subtle theme-matched ambient particles floating around the hardcover journal */
+@keyframes journalThemeMoteDrift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.7);
+  }
+  24% {
+    opacity: 0.78;
+  }
+  76% {
+    opacity: 0.52;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--jmote-dx, 14px), var(--jmote-dy, -52px), 0) scale(1.08);
   }
 }
+
+.journal-theme-mote {
+  animation-name: journalThemeMoteDrift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes journalAuraBreath {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.04);
+  }
+}
+
+.journal-aura-glow {
+  animation: journalAuraBreath 5.2s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+@keyframes journalLightSweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-65%) skewX(-16deg);
+  }
+  35% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(180%) skewX(-16deg);
+  }
+}
+
+.journal-light-sweep {
+  animation: journalLightSweep 1600ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes journalSpreadReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.978) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.journal-spread-reveal {
+  animation: journalSpreadReveal 980ms cubic-bezier(0.18, 0.85, 0.24, 1) forwards;
+  will-change: opacity, transform;
+}
+
+@keyframes journalPageTurnForward {
+  0% {
+    opacity: 0.62;
+    transform: perspective(1900px) rotateY(10deg) translate3d(8px, 0, 0);
+    transform-origin: left center;
+  }
+  45% {
+    opacity: 0.94;
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1900px) rotateY(0deg) translate3d(0, 0, 0);
+    transform-origin: left center;
+  }
+}
+
+@keyframes journalPageTurnBackward {
+  0% {
+    opacity: 0.62;
+    transform: perspective(1900px) rotateY(-10deg) translate3d(-8px, 0, 0);
+    transform-origin: left center;
+  }
+  45% {
+    opacity: 0.94;
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1900px) rotateY(0deg) translate3d(0, 0, 0);
+    transform-origin: left center;
+  }
+}
+
+.journal-page-turn-forward {
+  animation: journalPageTurnForward 680ms cubic-bezier(0.2, 0.82, 0.24, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.journal-page-turn-backward {
+  animation: journalPageTurnBackward 680ms cubic-bezier(0.2, 0.82, 0.24, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes journalShadowSweepForward {
+  0% {
+    opacity: 0;
+    transform: translate3d(115%, 0, 0);
+  }
+  28% {
+    opacity: 0.58;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-120%, 0, 0);
+  }
+}
+
+@keyframes journalShadowSweepBackward {
+  0% {
+    opacity: 0;
+    transform: translate3d(-120%, 0, 0);
+  }
+  28% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(115%, 0, 0);
+  }
+}
+
+.journal-page-shadow-forward {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(28, 18, 10, 0.14) 36%,
+    rgba(255, 250, 240, 0.24) 56%,
+    rgba(28, 18, 10, 0.1) 74%,
+    transparent 100%
+  );
+  animation: journalShadowSweepForward 740ms cubic-bezier(0.22, 0.78, 0.26, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.journal-page-shadow-backward {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(28, 18, 10, 0.1) 26%,
+    rgba(255, 250, 240, 0.24) 44%,
+    rgba(28, 18, 10, 0.14) 64%,
+    transparent 100%
+  );
+  animation: journalShadowSweepBackward 740ms cubic-bezier(0.22, 0.78, 0.26, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* Graceful calligraphic pen sway (GPU transform only — zero layout jitter!) */
+@keyframes penCalligraphyFlow {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-4.5deg) translate3d(1px, -2px, 0);
+  }
+  65% {
+    transform: rotate(2.5deg) translate3d(-0.5px, -0.5px, 0);
+  }
+}
+
+.journal-pen-writing {
+  animation: penCalligraphyFlow 520ms cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  will-change: transform;
+}
+
+@keyframes penIdleFloat {
+  0%, 100% {
+    transform: rotate(-2deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: rotate(1deg) translate3d(0, -3px, 0);
+  }
+}
+
+.journal-pen-idle {
+  animation: penIdleFloat 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes inkGlowRipple {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.65);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+.journal-ink-drop {
+  animation: inkGlowRipple 900ms cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+/* Whisper-soft Yılbaşı snowfall */
+@keyframes snowfallDrift {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--flake-opacity, 0.7);
+  }
+  88% {
+    opacity: var(--flake-opacity, 0.7);
+  }
+  100% {
+    transform: translate3d(var(--flake-drift, 28px), 108vh, 0);
+    opacity: 0;
+  }
+}
+
+.snowfall-flake {
+  animation-name: snowfallDrift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-pop-in,
+  .badge-shine-ring,
+  .journal-cover-hinge,
+  .journal-aura-glow,
+  .journal-light-sweep,
+  .journal-spread-reveal,
+  .journal-page-turn-forward,
+  .journal-page-turn-backward,
+  .journal-page-shadow-forward,
+  .journal-page-shadow-backward,
+  .journal-pen-writing,
+  .journal-pen-idle,
+  .journal-ink-drop,
+  .journal-theme-mote,
+  .snowfall-flake {
+    animation: none;
+    transition: none;
+  }
+}
+

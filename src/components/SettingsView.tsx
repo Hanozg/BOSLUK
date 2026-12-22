@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Bell, Check, Keyboard, Palette, Trash2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Bell, Check, Keyboard, Palette, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
 import { clearApiCache } from '../services/apiServices';
 import type { DailyReminderPrefs } from '../services/dailyNotifications';
 import { THEME_OPTIONS, type ThemeName } from '../types/bosluk';
@@ -7,7 +7,12 @@ import { DailyReminderPanel } from './DailyReminderPanel';
 
 interface SettingsViewProps {
   activeTheme: ThemeName;
+  defaultTheme: ThemeName;
+  hasCustomTheme: boolean;
+  isAdmin: boolean;
   onSelectTheme: (theme: ThemeName) => Promise<void>;
+  onResetToDefaultTheme: () => Promise<void>;
+  onSaveDefaultTheme: (theme: ThemeName) => Promise<void>;
   reminderPrefs: DailyReminderPrefs;
   onUpdateReminderPrefs: (next: DailyReminderPrefs) => void;
   addedTodayCount?: number;
@@ -16,13 +21,34 @@ interface SettingsViewProps {
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   activeTheme,
+  defaultTheme,
+  hasCustomTheme,
+  isAdmin,
   onSelectTheme,
+  onResetToDefaultTheme,
+  onSaveDefaultTheme,
   reminderPrefs,
   onUpdateReminderPrefs,
   addedTodayCount = 0,
   onOpenTab,
 }) => {
   const [cacheMessage, setCacheMessage] = useState('');
+  const [defaultDraft, setDefaultDraft] = useState<ThemeName>(defaultTheme);
+  const [savingDefault, setSavingDefault] = useState(false);
+
+  useEffect(() => {
+    setDefaultDraft(defaultTheme);
+  }, [defaultTheme]);
+
+  const handleApplyDefault = async () => {
+    if (!isAdmin || savingDefault) return;
+    setSavingDefault(true);
+    try {
+      await onSaveDefaultTheme(defaultDraft);
+    } finally {
+      setSavingDefault(false);
+    }
+  };
 
   const handleClearCache = () => {
     clearApiCache();
@@ -45,14 +71,86 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <Palette className="w-4 h-4" style={{ color: 'var(--accent)' }} />
             <h2 className="font-display text-lg font-bold">Tema & Atmosfer Galerisi</h2>
           </div>
-          <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            {THEME_OPTIONS.length} tema · Arka plan, kategori görselleri & sohbet anında değişir
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            {hasCustomTheme && (
+              <button
+                type="button"
+                onClick={() => void onResetToDefaultTheme()}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer underline underline-offset-4 transition-opacity hover:opacity-80"
+                style={{ color: 'var(--accent)' }}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Varsayılana Dön ({defaultTheme})
+              </button>
+            )}
+            <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              {THEME_OPTIONS.length} tema · Arka plan, kategori görselleri & sohbet anında değişir
+            </span>
+          </div>
         </div>
+
+        {/* Admin-Only Global Starting Theme Control */}
+        {isAdmin && (
+          <div
+            className="rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--accent)',
+            }}
+          >
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--accent)' }}>
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>Ana Sayfa Başlangıç Teması (Admin Yetkisi)</span>
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                Üye olmayan ziyaretçiler ve henüz kendi temasını kaydetmemiş kullanıcılar siteyi bu temayla görür. Kendi temasını seçip kaydeden kullanıcıların tercihi korunur.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <select
+                aria-label="Varsayılan başlangıç teması"
+                value={defaultDraft}
+                onChange={(e) => setDefaultDraft(e.target.value as ThemeName)}
+                className="min-h-[40px] px-3 rounded-xl border text-xs font-semibold outline-none cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                {THEME_OPTIONS.map((t) => (
+                  <option key={t.name} value={t.name}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={savingDefault || defaultDraft === defaultTheme}
+                onClick={() => void handleApplyDefault()}
+                className="min-h-[40px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                style={{
+                  backgroundColor: 'var(--accent)',
+                  color: 'var(--accent-contrast)',
+                }}
+              >
+                <Check className="w-3.5 h-3.5" />
+                {savingDefault
+                  ? 'Kaydediliyor...'
+                  : defaultDraft === defaultTheme
+                  ? 'Aktif Varsayılan'
+                  : 'Varsayılan Yap'}
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {THEME_OPTIONS.map((theme) => {
             const selected = activeTheme === theme.name;
+            const isDefault = defaultTheme === theme.name;
             return (
               <button
                 key={theme.name}
@@ -90,7 +188,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold text-white backdrop-blur-sm"
                     style={{ backgroundColor: 'rgba(12, 12, 18, 0.58)' }}
                   >
-                    {theme.vibeLabel}
+                    {isDefault ? 'Varsayılan Açılış' : theme.vibeLabel}
                   </span>
                   {selected && (
                     <span

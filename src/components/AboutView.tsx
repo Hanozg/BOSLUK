@@ -5,12 +5,14 @@ import {
   Code2,
   Coffee,
   Copy,
+  Feather,
   Globe,
   Inbox,
   Layers,
   LogIn,
   RefreshCw,
   Send,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -177,60 +179,174 @@ export const AboutView: React.FC<AboutViewProps> = ({
         </p>
       </section>
 
-      {/* Developer Spotlight Card — Yüksel Kaya */}
+      {/* Fairytale Handwritten Credits Section — Fikir Sahibi & Yazılımcılar */}
       <section
-        className="rounded-2xl border p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6"
+        className="relative overflow-hidden rounded-3xl border p-6 sm:p-9 space-y-8"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-strong)',
           boxShadow: 'var(--card-shadow)',
         }}
       >
-        <div className="flex items-start gap-4 sm:gap-5">
-          <div
-            className="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 font-display text-xl font-bold"
-            style={{
-              backgroundColor: 'var(--accent-soft)',
-              color: 'var(--accent)',
-            }}
-          >
-            YK
+        {/* Soft storybook ambient aura */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-3xl opacity-25"
+          style={{ background: 'radial-gradient(circle, var(--accent) 0%, transparent 70%)' }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-20 -left-16 w-72 h-72 rounded-full blur-3xl opacity-20"
+          style={{ background: 'radial-gradient(circle, var(--accent) 0%, transparent 70%)' }}
+        />
+
+        {/* Delicate storybook header */}
+        <div className="relative text-center space-y-1">
+          <div className="inline-flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--accent)' }}>
+            <Sparkles className="w-3.5 h-3.5" />
+            <span className="font-handwriting text-xl sm:text-2xl tracking-wide">
+              Bu masalın ardındaki isimler
+            </span>
+            <Sparkles className="w-3.5 h-3.5" />
           </div>
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
-              <span className="inline-flex items-center gap-1 font-semibold" style={{ color: 'var(--accent)' }}>
-                <Code2 className="w-3.5 h-3.5" />
-                dev.
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>Geliştirici & Proje Mimarı</span>
-            </div>
-            <h2 className="font-display text-2xl font-bold">Yüksel Kaya</h2>
-            <p className="text-sm leading-relaxed max-w-xl" style={{ color: 'var(--text-secondary)' }}>
-              BOŞLUK uygulamasının fikir ve geliştirme sürecini yürüten geliştirici. Uygulamayı
-              beğendiyseniz, yeni özellikler ve sürekli geliştirme için desteğiniz her zaman
-              ilham verici.
-            </p>
+          <div className="flex items-center justify-center gap-3 pt-1 opacity-55" aria-hidden="true">
+            <span className="h-px w-16" style={{ backgroundColor: 'var(--accent)' }} />
+            <Feather className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            <span className="h-px w-16" style={{ backgroundColor: 'var(--accent)' }} />
           </div>
         </div>
 
-        <div className="shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setSubmitted(false);
-              setSubmitError('');
-              setCoffeeModalOpen(true);
-            }}
-            className="min-h-[48px] w-full md:w-auto px-5 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2.5 cursor-pointer transition-opacity hover:opacity-90"
-            style={{
-              backgroundColor: 'var(--accent)',
-              color: 'var(--accent-contrast)',
-            }}
-          >
-            <Coffee className="w-4 h-4 shrink-0" />
-            <span>Destek olmak isterseniz bir kahve için iletişime geçin</span>
-          </button>
+        {/* Fikir Sahibi — Yüksel Kaya */}
+        <div
+          className="relative rounded-2xl border p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5"
+          style={{
+            backgroundColor: 'var(--bg-canvas)',
+            borderColor: 'var(--border-hairline)',
+          }}
+        >
+          <div className="flex items-center gap-4 sm:gap-5">
+            <div
+              className="w-16 h-16 rounded-2xl flex items-center justify-center shrink-0 font-handwriting text-3xl font-bold border shadow-sm"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--accent)',
+              }}
+            >
+              YK
+            </div>
+            <div className="space-y-0.5">
+              <p
+                className="font-handwriting text-xl leading-none font-semibold"
+                style={{ color: 'var(--accent)' }}
+              >
+                ✦ Fikir Sahibi &amp; Vizyoner
+              </p>
+              <h2
+                className="font-handwriting text-4xl sm:text-[42px] font-bold leading-tight"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                Yüksel Kaya
+              </h2>
+              <p
+                className="font-handwriting text-lg sm:text-xl leading-snug max-w-md pt-0.5"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                BOŞLUK hayalini kuran, bu sıcak keşif köşesine ruhunu ve ilk kıvılcımını veren isim.
+              </p>
+            </div>
+          </div>
+
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setSubmitted(false);
+                setSubmitError('');
+                setCoffeeModalOpen(true);
+              }}
+              className="min-h-[46px] w-full md:w-auto px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2.5 cursor-pointer transition-opacity hover:opacity-90"
+              style={{
+                backgroundColor: 'var(--accent)',
+                color: 'var(--accent-contrast)',
+              }}
+            >
+              <Coffee className="w-4 h-4 shrink-0" />
+              <span>Bir kahve için iletişime geç</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Yazılımcılar — Oğuz Han Özgür & Atakan Avsever */}
+        <div className="relative space-y-4">
+          <div className="flex items-center justify-center gap-3">
+            <span className="h-px flex-1 max-w-[100px] opacity-40" style={{ backgroundColor: 'var(--border-strong)' }} />
+            <span
+              className="font-handwriting text-2xl sm:text-3xl font-bold inline-flex items-center gap-2"
+              style={{ color: 'var(--accent)' }}
+            >
+              <Code2 className="w-4 h-4" />
+              Yazılımcılar
+            </span>
+            <span className="h-px flex-1 max-w-[100px] opacity-40" style={{ backgroundColor: 'var(--border-strong)' }} />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[
+              {
+                initials: 'OH',
+                name: 'Oğuz Han Özgür',
+                role: 'Lead Developer · Mimar & Geliştirici',
+                note: 'Sayfaların büyüsünü, arayüzleri ve canlı sistemleri ince ince dokuyan geliştirici.',
+              },
+              {
+                initials: 'AA',
+                name: 'Atakan Avsever',
+                role: 'Software Developer · Kod & Sistem',
+                note: 'Altyapıya güç katan, fikirleri akıcı ve yaşayan deneyime dönüştüren geliştirici.',
+              },
+            ].map((dev) => (
+              <div
+                key={dev.name}
+                className="rounded-2xl border p-5 flex items-start gap-4 transition-transform duration-300 hover:-translate-y-0.5"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-hairline)',
+                }}
+              >
+                <div
+                  className="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 font-handwriting text-2xl font-bold border"
+                  style={{
+                    backgroundColor: 'var(--accent-soft)',
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  {dev.initials}
+                </div>
+                <div className="space-y-0.5 min-w-0">
+                  <p
+                    className="font-handwriting text-lg font-semibold leading-none"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    ✧ {dev.role}
+                  </p>
+                  <h3
+                    className="font-handwriting text-3xl sm:text-4xl font-bold leading-tight"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {dev.name}
+                  </h3>
+                  <p
+                    className="font-handwriting text-lg leading-snug pt-0.5"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    {dev.note}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -471,7 +587,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
                 <div>
                   <h3 className="font-display text-xl font-bold">Bir Kahve İçin İletişime Geç</h3>
                   <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    Yüksel Kaya · dev. · Mesajlar doğrudan geliştirici gelen kutusuna düşer
+                    Yüksel Kaya · Fikir Sahibi · Mesajlar doğrudan gelen kutusuna düşer
                   </p>
                 </div>
               </div>

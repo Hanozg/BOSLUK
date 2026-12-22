@@ -17,6 +17,7 @@ export const CATEGORY_BUBBLE_IMAGES: Partial<Record<CategoryName, string>> = {
   Sudoku: '/src/assets/images/lofi_cat_sudoku_v2_1797920520191.jpg',
   Örgü: '/src/assets/images/lofi_cat_orgu_1797920488434.jpg',
   'Anime & Manga': '/src/assets/images/lofi_cat_anime_1797923500137.jpg',
+  Müzik: '/src/assets/images/tcat_orijinal_krem_muzik.jpg',
 };
 
 export const THEME_CATEGORY_IMAGES: Record<ThemeName, Record<CategoryName, string>> = {
@@ -30,6 +31,7 @@ export const THEME_CATEGORY_IMAGES: Record<ThemeName, Record<CategoryName, strin
     Sudoku: '/src/assets/images/lofi_cat_sudoku_v2_1797920520191.jpg',
     Örgü: '/src/assets/images/lofi_cat_orgu_1797920488434.jpg',
     'Anime & Manga': '/src/assets/images/lofi_cat_anime_1797923500137.jpg',
+    Müzik: '/src/assets/images/tcat_orijinal_krem_muzik.jpg',
   },
   Cyberpunk: {
     Kitap: '/src/assets/images/tcat_cyberpunk_kitap.jpg',
@@ -41,6 +43,7 @@ export const THEME_CATEGORY_IMAGES: Record<ThemeName, Record<CategoryName, strin
     Sudoku: '/src/assets/images/tcat_cyberpunk_sudoku.jpg',
     Örgü: '/src/assets/images/tcat_cyberpunk_orgu.jpg',
     'Anime & Manga': '/src/assets/images/tcat_cyberpunk_anime.jpg',
+    Müzik: '/src/assets/images/tcat_cyberpunk_muzik.jpg',
   },
   'Anime Sakura': {
     Kitap: '/src/assets/images/tcat_anime_sakura_kitap.jpg',
@@ -52,6 +55,7 @@ export const THEME_CATEGORY_IMAGES: Record<ThemeName, Record<CategoryName, strin
     Sudoku: '/src/assets/images/tcat_anime_sakura_sudoku.jpg',
     Örgü: '/src/assets/images/tcat_anime_sakura_orgu.jpg',
     'Anime & Manga': '/src/assets/images/tcat_anime_sakura_anime.jpg',
+    Müzik: '/src/assets/images/tcat_anime_sakura_muzik.jpg',
   },
   'Savaş & Çelik': {
     Kitap: '/src/assets/images/tcat_savas_celik_kitap.jpg',
@@ -63,6 +67,7 @@ export const THEME_CATEGORY_IMAGES: Record<ThemeName, Record<CategoryName, strin
     Sudoku: '/src/assets/images/tcat_savas_celik_sudoku.jpg',
     Örgü: '/src/assets/images/tcat_savas_celik_orgu.jpg',
     'Anime & Manga': '/src/assets/images/tcat_savas_celik_anime.jpg',
+    Müzik: '/src/assets/images/tcat_savas_celik_muzik.jpg',
   },
   'Cozy Lo-Fi': {
     Kitap: '/src/assets/images/tcat_cozy_lofi_kitap.jpg',
@@ -74,6 +79,7 @@ export const THEME_CATEGORY_IMAGES: Record<ThemeName, Record<CategoryName, strin
     Sudoku: '/src/assets/images/tcat_cozy_lofi_sudoku.jpg',
     Örgü: '/src/assets/images/tcat_cozy_lofi_orgu.jpg',
     'Anime & Manga': '/src/assets/images/tcat_cozy_lofi_anime.jpg',
+    Müzik: '/src/assets/images/tcat_cozy_lofi_muzik.jpg',
   },
   'Aşk & Romantik': {
     Kitap: '/src/assets/images/tcat_ask_romantik_kitap.jpg',
@@ -85,6 +91,7 @@ export const THEME_CATEGORY_IMAGES: Record<ThemeName, Record<CategoryName, strin
     Sudoku: '/src/assets/images/tcat_ask_romantik_sudoku.jpg',
     Örgü: '/src/assets/images/tcat_ask_romantik_orgu.jpg',
     'Anime & Manga': '/src/assets/images/tcat_ask_romantik_anime.jpg',
+    Müzik: '/src/assets/images/tcat_ask_romantik_muzik.jpg',
   },
   'Gece Moru': {
     Kitap: '/src/assets/images/tcat_gece_moru_kitap.jpg',
@@ -96,6 +103,7 @@ export const THEME_CATEGORY_IMAGES: Record<ThemeName, Record<CategoryName, strin
     Sudoku: '/src/assets/images/tcat_gece_moru_sudoku.jpg',
     Örgü: '/src/assets/images/tcat_gece_moru_orgu.jpg',
     'Anime & Manga': '/src/assets/images/tcat_gece_moru_anime.jpg',
+    Müzik: '/src/assets/images/tcat_gece_moru_muzik.jpg',
   },
   'Siber Mavi': {
     Kitap: '/src/assets/images/bubble_cat_kitap_1797773666322.jpg',
@@ -107,6 +115,19 @@ export const THEME_CATEGORY_IMAGES: Record<ThemeName, Record<CategoryName, strin
     Sudoku: '/src/assets/images/sudoku_editorial_cover_1797772710594.jpg',
     Örgü: '/src/assets/images/knitting_editorial_cover_1797772712307.jpg',
     'Anime & Manga': '/src/assets/images/tcat_cyberpunk_anime.jpg',
+    Müzik: '/src/assets/images/tcat_siber_mavi_muzik.jpg',
+  },
+  Yılbaşı: {
+    Kitap: '/src/assets/images/tcat_yilbasi_kitap.jpg',
+    Film: '/src/assets/images/tcat_yilbasi_film.jpg',
+    Dizi: '/src/assets/images/tcat_yilbasi_dizi.jpg',
+    Yemek: '/src/assets/images/tcat_yilbasi_yemek.jpg',
+    Satranç: '/src/assets/images/tcat_yilbasi_satranc.jpg',
+    Spor: '/src/assets/images/tcat_yilbasi_spor.jpg',
+    Sudoku: '/src/assets/images/tcat_yilbasi_sudoku.jpg',
+    Örgü: '/src/assets/images/tcat_yilbasi_orgu.jpg',
+    'Anime & Manga': '/src/assets/images/tcat_yilbasi_anime.jpg',
+    Müzik: '/src/assets/images/tcat_yilbasi_muzik.jpg',
   },
 };
 
@@ -114,7 +135,7 @@ export interface CategoryDefinition {
   name: CategoryName;
   tagline: string;
   subCategories: string[];
-  sourceType: 'api_kitap' | 'api_film' | 'api_dizi' | 'api_yemek' | 'api_hobi' | 'api_anime';
+  sourceType: 'api_kitap' | 'api_film' | 'api_dizi' | 'api_yemek' | 'api_hobi' | 'api_anime' | 'api_muzik';
   webSourceName: string;
   accentTint: string;
 }
@@ -206,10 +227,10 @@ export const CATEGORIES: CategoryDefinition[] = [
   },
   {
     name: 'Spor',
-    tagline: 'Evde HIIT, mobilite akışları, canlı rehberler ve yerleşik kronometre',
+    tagline: 'Çizimli hareket rehberleri, set/tekrar tarifleri ve rehberli kronometre',
     subCategories: ['Kardiyo', 'Esneme', 'Güç & Core'],
     sourceType: 'api_hobi',
-    webSourceName: 'Vikipedi + OpenLibrary',
+    webSourceName: 'Çizimli Antrenman Tarifleri',
     accentTint: '#34D399',
   },
   {
@@ -244,6 +265,23 @@ export const CATEGORIES: CategoryDefinition[] = [
     sourceType: 'api_anime',
     webSourceName: 'AniList Canlı + Seçki',
     accentTint: '#E879A9',
+  },
+  {
+    name: 'Müzik',
+    tagline: 'Ana akım dışında kalan, rastgele keşfedilen bağımsız ve az bilinen müzisyenler',
+    subCategories: [
+      'Bağımsız / Indie',
+      'Lo-Fi & Chill',
+      'Akustik & Folk',
+      'Elektronik / Synth',
+      'Caz & Enstrümantal',
+      'Alternatif Rock',
+      'Anadolu Psikedelik',
+      'Ortam / Ambient',
+    ],
+    sourceType: 'api_muzik',
+    webSourceName: 'Bağımsız Müzik Akışı (Rastgele)',
+    accentTint: '#2DD4BF',
   },
 ];
 
@@ -2260,6 +2298,47 @@ export const STATIC_CATALOG: Partial<Record<CategoryName, Record<string, Activit
         rating: 8.2,
         ratingScale: 10,
         ratingSource: 'MAL',
+        posterFit: 'poster',
+        source: 'curated',
+      },
+    ],
+  },
+  Müzik: {
+    'Bağımsız / Indie': [
+      {
+        id: 'muz_c_ind1',
+        category: 'Müzik',
+        subCategory: 'Bağımsız / Indie',
+        title: 'Ev Kaydı & Gece Işıkları — Bağımsız Keşif Oturumu',
+        duration: '15-30 Dakika',
+        summary: 'Ana akım listelere hiç girmemiş yatak odası pop ve bağımsız sanatçıları rastgele keşfet.',
+        backSummary:
+          'Bu kartta popüler radyo listelerinin çok dışındaki bağımsız müzisyenlere yer verilir. "Web’den Yeni Çek" butonuna dokunarak her seferinde hiç duymadığın rastgele sanatçıları 30 saniyelik önizlemeleriyle dinleyebilirsin.',
+        steps: [
+          'Kulaklığını tak ve dikkatini dağıtan sekmeleri kapat.',
+          'Kartın ön yüzünü veya oynatıcıyı kullanarak ilk 30 saniyeyi dinle.',
+          'Hoşuna giden parçayı favorilere ekle veya aynı sanatçının albümünü keşfet.',
+        ],
+        timerSeconds: 900,
+        metaNote: 'Gizli Sahne · Bağımsız Seçki',
+        webSourceLabel: 'Bağımsız Keşif',
+        posterFit: 'poster',
+        source: 'curated',
+      },
+    ],
+    'Lo-Fi & Chill': [
+      {
+        id: 'muz_c_lofi1',
+        category: 'Müzik',
+        subCategory: 'Lo-Fi & Chill',
+        title: 'Kaset Cızırtısı & Yağmurlu Pencere Beats',
+        duration: '30-45 Dakika',
+        summary: 'Analog teyp dokulu, adı bilinmeyen küçük prodüktörlerden sakin enstrümantal ritimler.',
+        backSummary:
+          'Okuma, çalışma veya kahve molası için düşük tempolu ve sözsüz bağımsız ritimler. Canlı akıştan her yenilemede farklı küçük prodüktörler rastgele seçilir.',
+        timerSeconds: 1500,
+        metaNote: 'Enstrümantal · Lo-Fi Kaset',
+        webSourceLabel: 'Bağımsız Keşif',
         posterFit: 'poster',
         source: 'curated',
       },

@@ -21,3 +21,7 @@
 10. **Path Variable ID Poisoning**: User `alice` writes `/users/alice/savedCards/bad$id!@#` violating `^[a-zA-Z0-9_\-]+$`.
 11. **Orphaned Subcollection Write**: User `charlie` writes `/users/charlie/savedCards/card_1` before `/users/charlie` exists.
 12. **Terminal State Revert / Shadow Update**: User `alice` tries to revert `isCompleted: true` back to `false` or inject `xpBonus: 9999` on `/users/alice/savedCards/f_ak1`.
+13. **Early Global Chat Delete**: User `bob` tries to delete `alice`'s fresh global chat message less than 10 minutes old.
+14. **Self-Accepting Friend Request**: User `alice` creates `/friendships/alice__bob` with `status: "accepted"` or attempts to accept her own outgoing pending request.
+15. **Third-Party Friendship Read/List**: User `charlie` attempts `get(/friendships/alice__bob)` or queries friendships without `array-contains` matching `charlie`.
+16. **Unauthorized PM Thread Read/Write**: User `charlie` (or `bob` while status is still `pending`/`blocked`) attempts to read or create messages in `/friendships/alice__bob/messages/pm_1`.

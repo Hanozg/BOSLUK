@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  ExternalLink,
   Gamepad2,
   Lightbulb,
   Pause,
@@ -11,12 +12,15 @@ import {
   RotateCcw,
   RotateCw,
   Star,
+  Volume2,
 } from 'lucide-react';
+import { getWorkoutMovesForCard } from '../data/workoutsCatalog';
 import { getCachedBookRating } from '../services/apiServices';
 import { useTurkishCard } from '../services/turkishTranslator';
 import type { ActivityCard, SavedCardRecord } from '../types/bosluk';
 import { CardArtwork } from './CardArtwork';
 import { MiniGameChallenge } from './MiniGameChallenge';
+import { WorkoutGuideModal, WorkoutMoveList } from './WorkoutIllustration';
 
 interface FlipCardProps {
   card: ActivityCard;
@@ -48,9 +52,15 @@ export const FlipCard: React.FC<FlipCardProps> = ({
   const [remainingSec, setRemainingSec] = useState<number>(card.timerSeconds || 0);
   const [timerRunning, setTimerRunning] = useState(false);
   const [miniGameOpen, setMiniGameOpen] = useState(false);
+  const [workoutGuideOpen, setWorkoutGuideOpen] = useState(false);
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
 
   const { localizedCard, translating } = useTurkishCard(card, true);
   const hasMiniGame = card.category === 'Satranç' || card.category === 'Sudoku';
+  const workoutMoves =
+    card.category === 'Spor' ? getWorkoutMovesForCard(card) : undefined;
+  const hasWorkoutGuide = Boolean(workoutMoves && workoutMoves.length > 0);
 
   // Reset interactive back-face utilities whenever the displayed card changes
   useEffect(() => {
@@ -59,7 +69,47 @@ export const FlipCard: React.FC<FlipCardProps> = ({
     setRemainingSec(card.timerSeconds || 0);
     setTimerRunning(false);
     setMiniGameOpen(false);
+    setWorkoutGuideOpen(false);
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+    setAudioPlaying(false);
   }, [card.id, card.timerSeconds]);
+
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+    };
+  }, []);
+
+  const toggleAudioPreview = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!card.audioPreviewUrl) return;
+    if (!audioRef.current || audioRef.current.src !== card.audioPreviewUrl) {
+      if (audioRef.current) audioRef.current.pause();
+      const el = new Audio(card.audioPreviewUrl);
+      el.volume = 0.7;
+      el.onended = () => setAudioPlaying(false);
+      el.onerror = () => setAudioPlaying(false);
+      audioRef.current = el;
+    }
+    if (audioPlaying) {
+      audioRef.current.pause();
+      setAudioPlaying(false);
+    } else {
+      void audioRef.current
+        .play()
+        .then(() => setAudioPlaying(true))
+        .catch(() => setAudioPlaying(false));
+    }
+  };
+
+  const safeExternalUrl =
+    card.externalUrl && /^https:\/\//i.test(card.externalUrl) ? card.externalUrl : null;
 
   useEffect(() => {
     if (!timerRunning || remainingSec <= 0) return;
@@ -169,14 +219,37 @@ export const FlipCard: React.FC<FlipCardProps> = ({
               className="pt-4 mt-4 border-t flex items-center justify-between text-xs"
               style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-muted)' }}
             >
-              <span className="truncate">{card.metaNote || 'Boşluk Kart Destesi'}</span>
-              <span
-                className="inline-flex items-center gap-1.5 font-semibold shrink-0 ml-3"
-                style={{ color: 'var(--accent)' }}
-              >
-                <RotateCw className="w-3.5 h-3.5" />
-                Detay için çevir
+              <span className="truncate">
+                {card.contributorName
+                  ? `${
+                      card.submissionKind === 'own_work' ? 'Kendi Eseri' : 'Topluluk Önerisi'
+                    } · ${card.contributorName}`
+                  : card.metaNote || 'Boşluk Kart Destesi'}
               </span>
+              <div className="flex items-center gap-2.5 shrink-0 ml-3">
+                {card.audioPreviewUrl && (
+                  <button
+                    type="button"
+                    onClick={toggleAudioPreview}
+                    aria-label={audioPlaying ? 'Önizlemeyi durdur' : '30 sn dinle'}
+                    className="h-7 px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--accent)',
+                      color: 'var(--accent-contrast)',
+                    }}
+                  >
+                    {audioPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                    {audioPlaying ? 'Durdur' : 'Dinle'}
+                  </button>
+                )}
+                <span
+                  className="inline-flex items-center gap-1.5 font-semibold"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  Detay için çevir
+                </span>
+              </div>
             </div>
           </div>
 
@@ -235,6 +308,88 @@ export const FlipCard: React.FC<FlipCardProps> = ({
                 <p className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
                   Açıklama ve adımlar Türkçeleştiriliyor...
                 </p>
+              )}
+
+              {/* Contributor Credit & Safe External Link (Approved Community Cards & Music) */}
+              {(card.contributorName || safeExternalUrl) && (
+                <div
+                  className="rounded-xl p-3 border flex flex-wrap items-center justify-between gap-2 text-xs"
+                  style={{
+                    backgroundColor: 'var(--accent-soft)',
+                    borderColor: 'var(--border-strong)',
+                  }}
+                >
+                  <span style={{ color: 'var(--text-primary)' }}>
+                    {card.contributorName ? (
+                      <>
+                        <strong>
+                          {card.submissionKind === 'own_work'
+                            ? 'Yaratıcı / Kendi Eseri'
+                            : 'Öneren Üye'}
+                          :
+                        </strong>{' '}
+                        {card.contributorName}
+                      </>
+                    ) : (
+                      'Dış kaynak bağlantısı'
+                    )}
+                  </span>
+                  {safeExternalUrl && (
+                    <a
+                      href={safeExternalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 font-semibold underline cursor-pointer"
+                      style={{ color: 'var(--accent)' }}
+                    >
+                      Kaynağa Git
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {/* 30-Second Random Obscure Music Preview Player */}
+              {card.audioPreviewUrl && (
+                <div
+                  className="rounded-xl p-3.5 border flex items-center justify-between gap-3"
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    borderColor: 'var(--border-hairline)',
+                  }}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Volume2 className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold truncate">30 Saniyelik Parça Önizleme</p>
+                      <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                        {card.creatorName || 'Bağımsız Müzisyen'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleAudioPreview}
+                    className="min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                    style={{
+                      backgroundColor: 'var(--accent)',
+                      color: 'var(--accent-contrast)',
+                    }}
+                  >
+                    {audioPlaying ? (
+                      <>
+                        <Pause className="w-3.5 h-3.5" />
+                        Durdur
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-3.5 h-3.5" />
+                        Dinle
+                      </>
+                    )}
+                  </button>
+                </div>
               )}
 
               {/* Built-in Activity Timer (Spor / Kitap / Sudoku / Yemek / Satranç / Örgü) */}
@@ -359,8 +514,19 @@ export const FlipCard: React.FC<FlipCardProps> = ({
                 </div>
               )}
 
-              {/* Numbered Steps */}
-              {localizedCard.steps && localizedCard.steps.length > 0 && (
+              {/* Illustrated Interactive Workout Move List for Spor */}
+              {hasWorkoutGuide && workoutMoves && (
+                <WorkoutMoveList
+                  moves={workoutMoves}
+                  rounds={card.workoutRounds}
+                  difficulty={card.workoutDifficulty}
+                  calories={card.workoutCalories}
+                  onOpenGuided={() => setWorkoutGuideOpen(true)}
+                />
+              )}
+
+              {/* Numbered Steps (non-illustrated cards) */}
+              {!hasWorkoutGuide && localizedCard.steps && localizedCard.steps.length > 0 && (
                 <div>
                   <h4 className="text-xs font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>
                     Adım Adım Rehber
@@ -491,6 +657,22 @@ export const FlipCard: React.FC<FlipCardProps> = ({
           </button>
         )}
 
+        {hasWorkoutGuide && (
+          <button
+            type="button"
+            onClick={() => setWorkoutGuideOpen(true)}
+            className="min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 border cursor-pointer whitespace-nowrap transition-colors"
+            style={{
+              backgroundColor: 'var(--accent-soft)',
+              borderColor: 'var(--accent)',
+              color: 'var(--accent)',
+            }}
+          >
+            <Play className="w-4 h-4" />
+            Hareket Çizimleri
+          </button>
+        )}
+
         <button
           type="button"
           disabled={isCompleted || busyAction}
@@ -513,6 +695,16 @@ export const FlipCard: React.FC<FlipCardProps> = ({
           isCompleted={isCompleted}
           onSuccessComplete={onCompleteCard}
           onClose={() => setMiniGameOpen(false)}
+        />
+      )}
+
+      {workoutGuideOpen && hasWorkoutGuide && workoutMoves && (
+        <WorkoutGuideModal
+          card={card}
+          moves={workoutMoves}
+          isCompleted={isCompleted}
+          onComplete={() => onCompleteCard(localizedCard)}
+          onClose={() => setWorkoutGuideOpen(false)}
         />
       )}
     </div>

@@ -39,6 +39,11 @@ interface ProfileViewProps {
   onSignOut: () => Promise<void>;
   onSaveProfile: (username: string, location: string) => Promise<void>;
   onSelectTheme: (theme: ThemeName) => Promise<void>;
+  onResetToDefaultTheme: () => Promise<void>;
+  defaultTheme: ThemeName;
+  hasCustomTheme: boolean;
+  isAdmin: boolean;
+  onSaveDefaultTheme: (theme: ThemeName) => Promise<void>;
   onToggleFavorite: (card: ActivityCard) => Promise<void>;
   onCompleteCard: (card: ActivityCard) => Promise<void>;
   onExploreStart: () => void;
@@ -61,6 +66,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onSignOut,
   onSaveProfile,
   onSelectTheme,
+  onResetToDefaultTheme,
+  defaultTheme,
+  hasCustomTheme,
+  isAdmin,
+  onSaveDefaultTheme,
   onToggleFavorite,
   onCompleteCard,
   onExploreStart,
@@ -193,7 +203,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {subTab === 'settings' ? (
         <SettingsView
           activeTheme={activeTheme}
+          defaultTheme={defaultTheme}
+          hasCustomTheme={hasCustomTheme}
+          isAdmin={isAdmin}
           onSelectTheme={onSelectTheme}
+          onResetToDefaultTheme={onResetToDefaultTheme}
+          onSaveDefaultTheme={onSaveDefaultTheme}
           reminderPrefs={reminderPrefs}
           onUpdateReminderPrefs={onUpdateReminderPrefs}
           addedTodayCount={addedTodayCount}

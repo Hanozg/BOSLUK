@@ -1,15 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Edit3,
+  Eye,
+  EyeOff,
   Globe,
+  PlusCircle,
   RefreshCw,
+  RotateCcw,
   Search,
   Shuffle,
   SlidersHorizontal,
   Star,
+  Trash2,
+  X,
 } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import { CATEGORY_MAP } from '../data/staticCatalog';
 import {
   fetchDeckCards,
@@ -17,8 +26,16 @@ import {
   hydrateMissingPosters,
 } from '../services/apiServices';
 import {
+  applyCardOverride,
+  deleteCardOverride,
+  saveCardOverride,
+} from '../services/staffAndConfig';
+import {
+  CARD_OVERRIDE_LIMITS,
   DURATION_OPTIONS,
+  SITE_CONFIG_LIMITS,
   type ActivityCard,
+  type CardOverrideRecord,
   type CategoryName,
   type DurationFilter,
   type SavedCardRecord,
@@ -30,6 +47,15 @@ interface CategoryExplorerProps {
   category: CategoryName;
   onBack: () => void;
   savedCards: Record<string, SavedCardRecord>;
+  communityCards?: ActivityCard[];
+  categoryTaglineOverride?: string;
+  cardOverrides?: Record<string, CardOverrideRecord>;
+  canModerate?: boolean;
+  authUser?: User | null;
+  actorName?: string;
+  onSaveCategoryTagline?: (category: CategoryName, tagline: string) => Promise<void>;
+  onNotify?: (message: string, tone?: 'success' | 'info') => void;
+  onOpenSubmit?: (category: CategoryName) => void;
   onToggleFavorite: (card: ActivityCard) => void;
   onCompleteCard: (card: ActivityCard) => void;
   busyAction?: boolean;
@@ -39,11 +65,21 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
   category,
   onBack,
   savedCards,
+  communityCards = [],
+  categoryTaglineOverride,
+  cardOverrides = {},
+  canModerate = false,
+  authUser = null,
+  actorName = 'Yetkili',
+  onSaveCategoryTagline,
+  onNotify,
+  onOpenSubmit,
   onToggleFavorite,
   onCompleteCard,
   busyAction = false,
 }) => {
   const catDef = CATEGORY_MAP[category];
+  const effectiveTagline = categoryTaglineOverride || catDef.tagline;
   const [selectedSub, setSelectedSub] = useState<string>(catDef.subCategories[0]);
   const [durationFilter, setDurationFilter] = useState<DurationFilter>('Fark Etmez');
   const [sortMode, setSortMode] = useState<'default' | 'rating'>('default');
@@ -54,6 +90,29 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
   const [loadingMore, setLoadingMore] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
+
+  // Moderation UI states (only visible to mods/admins)
+  const [editingTagline, setEditingTagline] = useState(false);
+  const [taglineDraft, setTaglineDraft] = useState(effectiveTagline);
+  const [savingTagline, setSavingTagline] = useState(false);
+  const [editCardTarget, setEditCardTarget] = useState<ActivityCard | null>(null);
+  const [editDraft, setEditDraft] = useState({
+    title: '',
+    subCategory: '',
+    duration: '' as string,
+    summary: '',
+    backSummary: '',
+    metaNote: '',
+    poster: '',
+  });
+  const [savingCardEdit, setSavingCardEdit] = useState(false);
+  const [confirmHideCard, setConfirmHideCard] = useState<ActivityCard | null>(null);
+  const [busyModAction, setBusyModAction] = useState(false);
+  const [showHiddenPanel, setShowHiddenPanel] = useState(false);
+
+  useEffect(() => {
+    setTaglineDraft(effectiveTagline);
+  }, [effectiveTagline, category]);
 
   useEffect(() => {
     setSelectedSub(CATEGORY_MAP[category].subCategories[0]);
@@ -112,9 +171,29 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
     }
   };
 
+  const categoryOverridesList = useMemo(() => {
+    return Object.values(cardOverrides)
+      .filter((o) => o.category === category)
+      .sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+  }, [cardOverrides, category]);
+
+  const hiddenCountInCategory = useMemo(
+    () => categoryOverridesList.filter((o) => o.hidden).length,
+    [categoryOverridesList]
+  );
+
   const filteredDeck = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = rawDeck.filter((card) => {
+    const seen = new Set(rawDeck.map((c) => c.id));
+    const merged = [
+      ...communityCards.filter((c) => c.category === category && !seen.has(c.id)),
+      ...rawDeck,
+    ];
+    const normalized = merged
+      .filter((card) => !cardOverrides[card.id]?.hidden)
+      .map((card) => applyCardOverride(card, cardOverrides[card.id]));
+
+    const list = normalized.filter((card) => {
       const durationMatch =
         durationFilter === 'Fark Etmez' || card.duration === durationFilter;
       const searchMatch =
@@ -147,14 +226,117 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
     }
 
     return list;
-  }, [rawDeck, durationFilter, searchQuery, sortMode]);
+  }, [rawDeck, communityCards, category, cardOverrides, durationFilter, searchQuery, sortMode]);
 
   useEffect(() => {
     setCurrentIndex(0);
     setIsFlipped(false);
   }, [durationFilter, searchQuery, sortMode]);
 
+  useEffect(() => {
+    if (currentIndex >= filteredDeck.length && filteredDeck.length > 0) {
+      setCurrentIndex(filteredDeck.length - 1);
+    }
+  }, [currentIndex, filteredDeck.length]);
+
   const currentCard = filteredDeck[currentIndex] || null;
+
+  const openCardEditor = (card: ActivityCard) => {
+    const existingOv = cardOverrides[card.id];
+    setEditCardTarget(card);
+    setEditDraft({
+      title: existingOv?.title || card.title,
+      subCategory: existingOv?.subCategory || card.subCategory,
+      duration: existingOv?.duration || card.duration,
+      summary: existingOv?.summary || card.summary,
+      backSummary: existingOv?.backSummary || card.backSummary,
+      metaNote: existingOv?.metaNote || card.metaNote || '',
+      poster: existingOv?.poster || (card.poster?.startsWith('https://') ? card.poster : ''),
+    });
+  };
+
+  const handleSaveCardEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!authUser || !canModerate || !editCardTarget || savingCardEdit) return;
+    setSavingCardEdit(true);
+    try {
+      await saveCardOverride({
+        cardId: editCardTarget.id,
+        category: editCardTarget.category,
+        subCategory: editDraft.subCategory,
+        hidden: false,
+        title: editDraft.title,
+        summary: editDraft.summary,
+        backSummary: editDraft.backSummary,
+        duration: editDraft.duration,
+        metaNote: editDraft.metaNote,
+        poster: editDraft.poster,
+        actorUid: authUser.uid,
+        actorName,
+      });
+      setEditCardTarget(null);
+      onNotify?.('Kart bilgisi tüm sitede global olarak güncellendi.', 'success');
+    } catch {
+      onNotify?.('Kart düzenlemesi kaydedilemedi. Yetkini kontrol et.', 'info');
+    } finally {
+      setSavingCardEdit(false);
+    }
+  };
+
+  const handleConfirmHideCard = async (card: ActivityCard) => {
+    if (!authUser || !canModerate || busyModAction) return;
+    setBusyModAction(true);
+    try {
+      await saveCardOverride({
+        cardId: card.id,
+        category: card.category,
+        subCategory: card.subCategory,
+        hidden: true,
+        title: card.title,
+        summary: '',
+        backSummary: '',
+        duration: '',
+        metaNote: '',
+        poster: '',
+        actorUid: authUser.uid,
+        actorName,
+      });
+      setConfirmHideCard(null);
+      setIsFlipped(false);
+      onNotify?.(`“${card.title}” tüm kullanıcılardan gizlendi.`, 'success');
+    } catch {
+      onNotify?.('Kart gizlenemedi. Lütfen tekrar dene.', 'info');
+    } finally {
+      setBusyModAction(false);
+    }
+  };
+
+  const handleRestoreOverride = async (cardId: string) => {
+    if (!canModerate || busyModAction) return;
+    setBusyModAction(true);
+    try {
+      await deleteCardOverride(cardId);
+      onNotify?.('Kart varsayılan haline geri yüklendi.', 'success');
+    } catch {
+      onNotify?.('Geri yükleme tamamlanamadı.', 'info');
+    } finally {
+      setBusyModAction(false);
+    }
+  };
+
+  const handleSaveTagline = async () => {
+    if (!onSaveCategoryTagline || savingTagline) return;
+    setSavingTagline(true);
+    try {
+      await onSaveCategoryTagline(category, taglineDraft.trim());
+      setEditingTagline(false);
+      onNotify?.(`${category} kategori açıklaması tüm sitede güncellendi.`, 'success');
+    } catch {
+      onNotify?.('Açıklama güncellenemedi.', 'info');
+    } finally {
+      setSavingTagline(false);
+    }
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -219,9 +401,61 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
                 {category} Keşfi
               </h1>
             </div>
-            <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--text-muted)' }}>
-              {catDef.tagline} · Kaynak: {catDef.webSourceName}
+            <p className="text-xs sm:text-sm mt-0.5 flex items-center gap-2 flex-wrap" style={{ color: 'var(--text-muted)' }}>
+              <span>{effectiveTagline} · Kaynak: {catDef.webSourceName}</span>
+              {canModerate && onSaveCategoryTagline && !editingTagline && (
+                <button
+                  type="button"
+                  onClick={() => setEditingTagline(true)}
+                  className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 cursor-pointer"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  <Edit3 className="w-3 h-3" />
+                  Açıklamayı Düzenle
+                </button>
+              )}
             </p>
+            {editingTagline && canModerate && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  maxLength={SITE_CONFIG_LIMITS.TAGLINE_MAX}
+                  value={taglineDraft}
+                  onChange={(e) => setTaglineDraft(e.target.value)}
+                  className="min-h-[36px] flex-1 min-w-[220px] px-3 rounded-lg border text-xs outline-none"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--accent)',
+                    color: 'var(--text-primary)',
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={savingTagline}
+                  onClick={() => void handleSaveTagline()}
+                  className="min-h-[36px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  style={{ backgroundColor: '#16a34a', color: '#ffffff' }}
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  {savingTagline ? 'Kaydediliyor...' : 'Kaydet'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTaglineDraft(effectiveTagline);
+                    setEditingTagline(false);
+                  }}
+                  className="min-h-[36px] px-2.5 rounded-lg border text-xs font-semibold cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  Vazgeç
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -238,7 +472,13 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
             }}
           >
             <RefreshCw className={`w-4 h-4 ${loadingMore ? 'animate-spin' : ''}`} />
-            {loadingMore ? 'Web’den Çekiliyor...' : 'Web’den Yeni Çek'}
+            {category === 'Spor'
+              ? loadingMore
+                ? 'Hazırlanıyor...'
+                : 'Yeni Antrenman Çek'
+              : loadingMore
+              ? 'Web’den Çekiliyor...'
+              : 'Web’den Yeni Çek'}
           </button>
 
           <button
@@ -255,6 +495,22 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
             <Shuffle className="w-4 h-4" />
             Karıştır
           </button>
+
+          {onOpenSubmit && (
+            <button
+              type="button"
+              onClick={() => onOpenSubmit(category)}
+              className="min-h-[42px] px-3.5 py-2 rounded-xl border text-sm font-medium inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--accent)',
+              }}
+            >
+              <PlusCircle className="w-4 h-4" />
+              Öneri / Eser Ekle
+            </button>
+          )}
         </div>
       </div>
 
@@ -407,7 +663,7 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
 
         {/* Right Focal Card Stage */}
         <section className="lg:col-span-8 space-y-4">
-          <div className="flex items-center justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
             <span>
               {selectedSub} · {durationFilter}
             </span>
@@ -419,6 +675,188 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
                 : '0 kart eşleşti'}
             </span>
           </div>
+
+          {/* Inline Moderator / Admin Card Management Bar */}
+          {canModerate && (
+            <div
+              className="rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              <span className="font-semibold" style={{ color: 'var(--accent)' }}>
+                Yetkili İçerik Kontrolü
+                {currentCard && cardOverrides[currentCard.id] && (
+                  <span className="ml-2 font-normal text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    (Bu kart düzenlenmiş · {cardOverrides[currentCard.id].updatedByName})
+                  </span>
+                )}
+              </span>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {currentCard && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openCardEditor(currentCard)}
+                      className="h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--accent-soft)',
+                        borderColor: 'var(--accent)',
+                        color: 'var(--accent)',
+                      }}
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      Kartı Düzenle
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmHideCard(currentCard)}
+                      className="h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--bg-subtle)',
+                        borderColor: 'var(--danger)',
+                        color: 'var(--danger)',
+                      }}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      Gizle / Sil
+                    </button>
+                    {cardOverrides[currentCard.id] && (
+                      <button
+                        type="button"
+                        disabled={busyModAction}
+                        onClick={() => void handleRestoreOverride(currentCard.id)}
+                        className="h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--bg-subtle)',
+                          borderColor: 'var(--border-hairline)',
+                          color: 'var(--text-secondary)',
+                        }}
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        Sıfırla
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {categoryOverridesList.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowHiddenPanel((v) => !v)}
+                    className="h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    style={{
+                      backgroundColor: showHiddenPanel ? 'var(--accent)' : 'var(--bg-subtle)',
+                      borderColor: showHiddenPanel ? 'var(--accent)' : 'var(--border-hairline)',
+                      color: showHiddenPanel ? 'var(--accent-contrast)' : 'var(--text-primary)',
+                    }}
+                  >
+                    {showHiddenPanel ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                    Kayıtlar ({hiddenCountInCategory} gizli / {categoryOverridesList.length} toplam)
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Inline Confirm Hide/Delete Bar (no window.confirm) */}
+          {canModerate && confirmHideCard && (
+            <div
+              className="rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--danger)',
+              }}
+            >
+              <span>
+                <strong>“{confirmHideCard.title}”</strong> kartını tüm siteden gizlemek / silmek istediğine emin misin?
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busyModAction}
+                  onClick={() => void handleConfirmHideCard(confirmHideCard)}
+                  className="h-8 px-3 rounded-lg text-[11px] font-bold text-white cursor-pointer disabled:opacity-50"
+                  style={{ backgroundColor: 'var(--danger)' }}
+                >
+                  {busyModAction ? 'Siliniyor...' : 'Evet, Gizle'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmHideCard(null)}
+                  className="h-8 px-2.5 rounded-lg border text-[11px] font-semibold cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  Vazgeç
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Hidden / Edited Records Restore Drawer */}
+          {canModerate && showHiddenPanel && categoryOverridesList.length > 0 && (
+            <div
+              className="rounded-xl border p-3.5 space-y-2 text-xs"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+              }}
+            >
+              <div className="flex items-center justify-between">
+                <p className="font-bold">Bu Kategorideki Düzenleme & Gizleme Kayıtları</p>
+                <button
+                  type="button"
+                  onClick={() => setShowHiddenPanel(false)}
+                  className="cursor-pointer p-1"
+                  aria-label="Listeyi kapat"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="space-y-1.5 max-h-48 overflow-y-auto bosluk-scroll pr-1">
+                {categoryOverridesList.map((ov) => (
+                  <div
+                    key={ov.cardId}
+                    className="flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5"
+                    style={{
+                      backgroundColor: 'var(--bg-subtle)',
+                      borderColor: 'var(--border-hairline)',
+                    }}
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold truncate">
+                        {ov.hidden ? '[Gizli] ' : '[Düzenlendi] '}
+                        {ov.title || ov.cardId}
+                      </p>
+                      <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                        {ov.subCategory || category} · {ov.updatedByName}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busyModAction}
+                      onClick={() => void handleRestoreOverride(ov.cardId)}
+                      className="h-7 px-2.5 rounded-md border text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--accent)',
+                        color: 'var(--accent)',
+                      }}
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      Geri Al
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {loading ? (
             <div
@@ -600,6 +1038,197 @@ export const CategoryExplorer: React.FC<CategoryExplorerProps> = ({
           )}
         </section>
       </div>
+
+      {/* Global Card Editor Modal (Moderators & Admins) */}
+      {canModerate && editCardTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+          onClick={() => setEditCardTarget(null)}
+        >
+          <form
+            onSubmit={handleSaveCardEdit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-2xl border p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto bosluk-scroll"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--accent)',
+            }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
+                  Global Kart Düzenleme · {category}
+                </p>
+                <h3 className="font-display text-lg font-bold leading-snug">
+                  Değişiklik tüm kullanıcılara anında yansır
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Kapat"
+                onClick={() => setEditCardTarget(null)}
+                className="w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderColor: 'var(--border-hairline)',
+                }}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold">Başlık</span>
+              <input
+                type="text"
+                required
+                maxLength={CARD_OVERRIDE_LIMITS.TITLE_MAX}
+                value={editDraft.title}
+                onChange={(e) => setEditDraft((p) => ({ ...p, title: e.target.value }))}
+                className="w-full min-h-[40px] px-3 rounded-xl border text-sm outline-none"
+                style={{
+                  backgroundColor: 'var(--bg-input)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-primary)',
+                }}
+              />
+            </label>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold">Alt Kategori</span>
+                <select
+                  value={editDraft.subCategory}
+                  onChange={(e) => setEditDraft((p) => ({ ...p, subCategory: e.target.value }))}
+                  className="w-full min-h-[40px] px-3 rounded-xl border text-sm outline-none"
+                  style={{
+                    backgroundColor: 'var(--bg-input)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  {catDef.subCategories.map((sub) => (
+                    <option key={sub} value={sub}>
+                      {sub}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold">Süre</span>
+                <select
+                  value={editDraft.duration}
+                  onChange={(e) => setEditDraft((p) => ({ ...p, duration: e.target.value }))}
+                  className="w-full min-h-[40px] px-3 rounded-xl border text-sm outline-none"
+                  style={{
+                    backgroundColor: 'var(--bg-input)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  {DURATION_OPTIONS.filter((d) => d !== 'Fark Etmez').map((dur) => (
+                    <option key={dur} value={dur}>
+                      {dur}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold">Kısa Özet (Ön Yüz)</span>
+              <textarea
+                rows={2}
+                maxLength={CARD_OVERRIDE_LIMITS.SUMMARY_MAX}
+                value={editDraft.summary}
+                onChange={(e) => setEditDraft((p) => ({ ...p, summary: e.target.value }))}
+                className="w-full px-3 py-2 rounded-xl border text-sm outline-none resize-none"
+                style={{
+                  backgroundColor: 'var(--bg-input)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-primary)',
+                }}
+              />
+            </label>
+
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold">Detaylı Açıklama (Arka Yüz)</span>
+              <textarea
+                rows={4}
+                maxLength={CARD_OVERRIDE_LIMITS.BACK_SUMMARY_MAX}
+                value={editDraft.backSummary}
+                onChange={(e) => setEditDraft((p) => ({ ...p, backSummary: e.target.value }))}
+                className="w-full px-3 py-2 rounded-xl border text-sm outline-none resize-y"
+                style={{
+                  backgroundColor: 'var(--bg-input)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-primary)',
+                }}
+              />
+            </label>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold">Alt Not (Opsiyonel)</span>
+                <input
+                  type="text"
+                  maxLength={CARD_OVERRIDE_LIMITS.META_NOTE_MAX}
+                  value={editDraft.metaNote}
+                  onChange={(e) => setEditDraft((p) => ({ ...p, metaNote: e.target.value }))}
+                  className="w-full min-h-[38px] px-3 rounded-xl border text-xs outline-none"
+                  style={{
+                    backgroundColor: 'var(--bg-input)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-primary)',
+                  }}
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold">Görsel URL (HTTPS, opsiyonel)</span>
+                <input
+                  type="url"
+                  maxLength={CARD_OVERRIDE_LIMITS.POSTER_MAX}
+                  placeholder="https://..."
+                  value={editDraft.poster}
+                  onChange={(e) => setEditDraft((p) => ({ ...p, poster: e.target.value }))}
+                  className="w-full min-h-[38px] px-3 rounded-xl border text-xs outline-none"
+                  style={{
+                    backgroundColor: 'var(--bg-input)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-primary)',
+                  }}
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+              <button
+                type="button"
+                onClick={() => setEditCardTarget(null)}
+                className="min-h-[40px] px-4 rounded-xl border text-xs font-semibold cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                Vazgeç
+              </button>
+              <button
+                type="submit"
+                disabled={savingCardEdit}
+                className="min-h-[40px] px-5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                style={{ backgroundColor: '#16a34a', color: '#ffffff' }}
+              >
+                <Check className="w-4 h-4" />
+                {savingCardEdit ? 'Kaydediliyor...' : 'Global Kaydet'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

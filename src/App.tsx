@@ -1,14 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   ArrowRight,
   Award,
   BellRing,
+  Bookmark,
+  Check,
   Compass,
   Dice5,
+  Edit3,
   Globe,
   Grid3X3,
+  Home,
   Info,
+  LogOut,
+  Mail,
+  Megaphone,
+  PlusCircle,
   RefreshCw,
   Shuffle,
   User as UserIcon,
@@ -38,27 +46,53 @@ import {
   applyCardCompletionProgress,
   ensureFirestoreUserProfile,
   getTodayIso,
+  hasCustomThemePref,
+  isValidThemeName,
   loadFirestoreSavedCards,
   loadGuestProfile,
   loadGuestSavedCards,
+  loadSavedTheme,
   markFirestoreCardCompleted,
+  saveCustomThemePref,
   saveGuestProfile,
   saveGuestSavedCards,
+  saveSavedTheme,
   toggleFirestoreFavorite,
   updateFirestoreGamification,
   updateFirestoreProfileDetails,
   updateFirestoreTheme,
 } from './services/userStore';
 import {
+  submissionToActivityCard,
+  subscribeApprovedSubmissions,
+  subscribeModerationSubmissions,
+} from './services/contentSubmissions';
+import {
+  applyCardOverride,
+  canModerateRole,
+  getEffectiveRole,
+  getRoleLabel,
+  saveGlobalSiteConfig,
+  subscribeCardOverrides,
+  subscribeGlobalSiteConfig,
+  subscribeMyStaffRole,
+} from './services/staffAndConfig';
+import {
   BADGE_DEFINITIONS,
+  DEFAULT_SITE_CONFIG,
   DURATION_OPTIONS,
+  SITE_CONFIG_LIMITS,
   THEME_OPTIONS,
   getBadgeProgress,
   type ActivityCard,
   type BadgeDefinition,
+  type CardOverrideRecord,
   type CategoryName,
+  type ContentSubmissionRecord,
   type DurationFilter,
   type SavedCardRecord,
+  type SiteConfigData,
+  type StaffRoleType,
   type ThemeName,
   type UserProfileData,
 } from './types/bosluk';
@@ -70,18 +104,29 @@ import { CategoryExplorer } from './components/CategoryExplorer';
 import { CommunityChatWidget } from './components/CommunityChatWidget';
 import { DailyReminderModal } from './components/DailyReminderPanel';
 import { FlipCard } from './components/FlipCard';
+import { JournalMonogram } from './components/JournalMonogram';
+import { JournalView } from './components/JournalView';
 import { ProfileView } from './components/ProfileView';
+import { SnowfallOverlay } from './components/SnowfallOverlay';
+import { SubmissionsView } from './components/SubmissionsView';
 import { WordleView } from './components/WordleView';
 
-type AppTab = 'explore' | 'wordle' | 'badges' | 'profile' | 'about';
+type AppTab = 'explore' | 'journal' | 'wordle' | 'badges' | 'requests' | 'profile' | 'about';
 
 export default function App() {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
 
-  // Always launch in Orijinal Krem; users can switch themes anytime in settings
-  const [activeTheme, setActiveTheme] = useState<ThemeName>('Orijinal Krem');
+  // Restore user's custom theme if explicitly saved; otherwise follow the global defaultTheme
+  const [activeTheme, setActiveTheme] = useState<ThemeName>(() =>
+    hasCustomThemePref() ? loadSavedTheme() : DEFAULT_SITE_CONFIG.defaultTheme
+  );
+  const [guestHasCustomTheme, setGuestHasCustomTheme] = useState<boolean>(() =>
+    hasCustomThemePref()
+  );
+  const siteConfigRef = useRef<SiteConfigData>({ ...DEFAULT_SITE_CONFIG });
+  const profileHydratedRef = useRef(false);
 
   const [profile, setProfile] = useState<UserProfileData>(() => loadGuestProfile());
   const [savedCards, setSavedCards] = useState<Record<string, SavedCardRecord>>(() =>
@@ -91,7 +136,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>(() => {
     if (typeof window !== 'undefined') {
       const param = new URLSearchParams(window.location.search).get('tab');
-      if (param === 'wordle' || param === 'badges' || param === 'profile' || param === 'about') {
+      if (param === 'journal' || param === 'wordle' || param === 'badges' || param === 'profile' || param === 'about') {
         return param;
       }
     }
@@ -113,15 +158,36 @@ export default function App() {
   const [reminderPrefs, setReminderPrefs] = useState<DailyReminderPrefs>(() => loadReminderPrefs());
   const [reminderModalOpen, setReminderModalOpen] = useState(false);
   const [wordleToday, setWordleToday] = useState(() => getWordleTodayStatus());
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatBadgeCount, setChatBadgeCount] = useState(0);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+
+  // Community Submissions, RBAC Roles & Forum-Style Live Global Category Config
+  const [delegatedRole, setDelegatedRole] = useState<StaffRoleType | null>(null);
+  const [siteConfig, setSiteConfig] = useState<SiteConfigData>(() => ({ ...DEFAULT_SITE_CONFIG }));
+  const [cardOverrides, setCardOverrides] = useState<Record<string, CardOverrideRecord>>({});
+  const [approvedSubmissions, setApprovedSubmissions] = useState<ContentSubmissionRecord[]>([]);
+  const [pendingModCount, setPendingModCount] = useState(0);
+  const [requestsInitCategory, setRequestsInitCategory] = useState<CategoryName>('Kitap');
+  const [requestsInitView, setRequestsInitView] = useState<'feed' | 'submit' | 'moderate' | 'roles'>('feed');
+
+  // Inline Forum-Style Global Edit State (visible strictly to mod / admin / owner)
+  const [editMode, setEditMode] = useState(false);
+  const [savingSiteConfig, setSavingSiteConfig] = useState(false);
+  const [configDraft, setConfigDraft] = useState<SiteConfigData>(() => ({ ...DEFAULT_SITE_CONFIG }));
+
+  const effectiveRole = getEffectiveRole(authUser, delegatedRole);
+  const canMod = canModerateRole(effectiveRole);
+  const isSiteAdmin = effectiveRole === 'owner' || effectiveRole === 'admin';
 
   const handleUpdateReminderPrefs = (next: DailyReminderPrefs) => {
     setReminderPrefs(next);
     saveReminderPrefs(next);
   };
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToast(msg);
-  };
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -129,7 +195,7 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  // Apply active theme to <html> cleanly (always boots as Orijinal Krem)
+  // Apply active theme to <html> without marking untouched visitors as custom-theme users
   useEffect(() => {
     const themeMeta = THEME_OPTIONS.find((t) => t.name === activeTheme) || THEME_OPTIONS[0];
     document.documentElement.setAttribute('data-theme', themeMeta.name);
@@ -139,6 +205,170 @@ export default function App() {
       document.documentElement.classList.remove('dark');
     }
   }, [activeTheme]);
+
+  // Live public subscriptions: category config, card moderation overrides & approved member submissions
+  useEffect(() => {
+    const unsubConfig = subscribeGlobalSiteConfig((cfg) => {
+      siteConfigRef.current = cfg;
+      setSiteConfig(cfg);
+      setConfigDraft((cur) => (editMode ? cur : cfg));
+    });
+    const unsubApproved = subscribeApprovedSubmissions(setApprovedSubmissions);
+    const unsubOverrides = subscribeCardOverrides(setCardOverrides);
+    return () => {
+      unsubConfig();
+      unsubApproved();
+      unsubOverrides();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sync guests and users who have NOT saved a custom theme whenever global defaultTheme updates
+  useEffect(() => {
+    if (!authUser) {
+      if (!guestHasCustomTheme) {
+        setActiveTheme(siteConfig.defaultTheme);
+        setProfile((prev) =>
+          prev.theme === siteConfig.defaultTheme && !prev.hasCustomTheme
+            ? prev
+            : { ...prev, theme: siteConfig.defaultTheme, hasCustomTheme: false }
+        );
+      }
+      return;
+    }
+    if (!profileHydratedRef.current) return;
+    if (profile.hasCustomTheme !== true) {
+      setActiveTheme(siteConfig.defaultTheme);
+      setProfile((prev) =>
+        prev.theme === siteConfig.defaultTheme
+          ? prev
+          : { ...prev, theme: siteConfig.defaultTheme }
+      );
+    }
+  }, [siteConfig.defaultTheme, authUser, guestHasCustomTheme, profile.hasCustomTheme]);
+
+  // Subscribe to delegated staff role for the signed-in user
+  useEffect(() => {
+    if (!authUser) {
+      setDelegatedRole(null);
+      setEditMode(false);
+      return;
+    }
+    return subscribeMyStaffRole(authUser.uid, setDelegatedRole);
+  }, [authUser]);
+
+  // Track live pending submissions count for moderators / admins
+  useEffect(() => {
+    if (!authUser || !canMod) {
+      setPendingModCount(0);
+      return;
+    }
+    return subscribeModerationSubmissions((items) => {
+      setPendingModCount(items.filter((i) => i.status === 'pending').length);
+    });
+  }, [authUser, canMod]);
+
+  const handleEnterEditMode = () => {
+    setConfigDraft({ ...siteConfig, categoryTaglines: { ...siteConfig.categoryTaglines } });
+    setEditMode(true);
+    setActiveTab('explore');
+    setSelectedCategory(null);
+  };
+
+  const handleSaveSiteConfig = async () => {
+    if (!authUser || !canMod || savingSiteConfig) return;
+    setSavingSiteConfig(true);
+    try {
+      await saveGlobalSiteConfig({
+        siteTitle: siteConfig.siteTitle,
+        heroTitle: siteConfig.heroTitle,
+        heroSubtitle: siteConfig.heroSubtitle,
+        announcementText: configDraft.announcementText,
+        announcementEnabled: configDraft.announcementEnabled,
+        categoryTaglines: configDraft.categoryTaglines,
+        footerText: siteConfig.footerText,
+        chatClearMinutes: siteConfig.chatClearMinutes,
+        defaultTheme: isSiteAdmin ? configDraft.defaultTheme : siteConfig.defaultTheme,
+        actorUid: authUser.uid,
+        actorName: profile.username || authUser.displayName || getRoleLabel(effectiveRole),
+      });
+      setEditMode(false);
+      showToast('Global ayarlar ve duyuru tüm kullanıcılara yansıtıldı.');
+    } catch {
+      showToast('Global düzenleme kaydedilemedi. Yetkini kontrol et.');
+    } finally {
+      setSavingSiteConfig(false);
+    }
+  };
+
+  const handleSaveCategoryTagline = async (cat: CategoryName, tagline: string) => {
+    if (!authUser || !canMod) return;
+    const nextTaglines = { ...siteConfig.categoryTaglines };
+    if (tagline.trim()) {
+      nextTaglines[cat] = tagline.trim();
+    } else {
+      delete nextTaglines[cat];
+    }
+    await saveGlobalSiteConfig({
+      siteTitle: siteConfig.siteTitle,
+      heroTitle: siteConfig.heroTitle,
+      heroSubtitle: siteConfig.heroSubtitle,
+      announcementText: siteConfig.announcementText,
+      announcementEnabled: siteConfig.announcementEnabled,
+      categoryTaglines: nextTaglines,
+      footerText: siteConfig.footerText,
+      chatClearMinutes: siteConfig.chatClearMinutes,
+      defaultTheme: siteConfig.defaultTheme,
+      actorUid: authUser.uid,
+      actorName: profile.username || authUser.displayName || getRoleLabel(effectiveRole),
+    });
+  };
+
+  const handleSaveChatClearMinutes = async (minutes: number) => {
+    if (!authUser || !canMod) return;
+    await saveGlobalSiteConfig({
+      siteTitle: siteConfig.siteTitle,
+      heroTitle: siteConfig.heroTitle,
+      heroSubtitle: siteConfig.heroSubtitle,
+      announcementText: siteConfig.announcementText,
+      announcementEnabled: siteConfig.announcementEnabled,
+      categoryTaglines: siteConfig.categoryTaglines,
+      footerText: siteConfig.footerText,
+      chatClearMinutes: minutes,
+      defaultTheme: siteConfig.defaultTheme,
+      actorUid: authUser.uid,
+      actorName: profile.username || authUser.displayName || getRoleLabel(effectiveRole),
+    });
+  };
+
+  const handleSaveDefaultTheme = async (theme: ThemeName) => {
+    if (!authUser || !isSiteAdmin) {
+      showToast('Başlangıç temasını yalnızca adminler değiştirebilir.');
+      return;
+    }
+    try {
+      await saveGlobalSiteConfig({
+        siteTitle: siteConfig.siteTitle,
+        heroTitle: siteConfig.heroTitle,
+        heroSubtitle: siteConfig.heroSubtitle,
+        announcementText: siteConfig.announcementText,
+        announcementEnabled: siteConfig.announcementEnabled,
+        categoryTaglines: siteConfig.categoryTaglines,
+        footerText: siteConfig.footerText,
+        chatClearMinutes: siteConfig.chatClearMinutes,
+        defaultTheme: theme,
+        actorUid: authUser.uid,
+        actorName: profile.username || authUser.displayName || getRoleLabel(effectiveRole),
+      });
+      showToast(
+        `Başlangıç teması "${theme}" olarak güncellendi. Kendi temasını kaydeden kullanıcıların tercihi korunur.`
+      );
+    } catch {
+      showToast('Başlangıç teması güncellenemedi. Yetkini kontrol et.');
+    }
+  };
+
+  const communityActivityCards = approvedSubmissions.map(submissionToActivityCard);
 
   // Pre-warm live web cover pools silently in background & run daily growing library sync once per day
   useEffect(() => {
@@ -253,18 +483,48 @@ export default function App() {
       setAuthReady(true);
 
       if (user) {
+        profileHydratedRef.current = false;
         void (async () => {
           try {
-            const loadedProfile = await ensureFirestoreUserProfile(user, profile.theme);
+            const guestCustom = hasCustomThemePref();
+            const currentDefault = siteConfigRef.current.defaultTheme;
+            const preferredTheme = guestCustom
+              ? loadSavedTheme(currentDefault)
+              : currentDefault;
+            const loadedProfile = await ensureFirestoreUserProfile(
+              user,
+              preferredTheme,
+              guestCustom
+            );
             const loadedCards = await loadFirestoreSavedCards(user.uid);
-            setProfile(loadedProfile);
+            const userHasCustom = Boolean(loadedProfile.hasCustomTheme);
+            const resolvedTheme: ThemeName =
+              userHasCustom && isValidThemeName(loadedProfile.theme)
+                ? loadedProfile.theme
+                : siteConfigRef.current.defaultTheme;
+            profileHydratedRef.current = true;
+            setProfile({ ...loadedProfile, theme: resolvedTheme, hasCustomTheme: userHasCustom });
+            setActiveTheme(resolvedTheme);
+            if (userHasCustom) {
+              saveSavedTheme(resolvedTheme);
+              saveCustomThemePref(true);
+              setGuestHasCustomTheme(true);
+            }
             setSavedCards(loadedCards);
           } catch (err) {
             console.error('Firestore profil yükleme hatası:', err);
           }
         })();
       } else {
-        setProfile(loadGuestProfile());
+        profileHydratedRef.current = false;
+        const guest = loadGuestProfile();
+        const isCustom = hasCustomThemePref();
+        setGuestHasCustomTheme(isCustom);
+        const resolvedGuestTheme = isCustom
+          ? loadSavedTheme(siteConfigRef.current.defaultTheme)
+          : siteConfigRef.current.defaultTheme;
+        setProfile({ ...guest, theme: resolvedGuestTheme, hasCustomTheme: isCustom });
+        setActiveTheme(resolvedGuestTheme);
         setSavedCards(loadGuestSavedCards());
       }
     });
@@ -300,14 +560,39 @@ export default function App() {
 
   const handleSelectTheme = async (theme: ThemeName) => {
     setActiveTheme(theme);
-    const updated: UserProfileData = { ...profile, theme };
+    saveSavedTheme(theme);
+    saveCustomThemePref(true);
+    setGuestHasCustomTheme(true);
+    const updated: UserProfileData = { ...profile, theme, hasCustomTheme: true };
     setProfile(updated);
+    saveGuestProfile({ ...loadGuestProfile(), theme, hasCustomTheme: true });
     if (authUser) {
-      await updateFirestoreTheme(authUser.uid, theme);
-    } else {
-      saveGuestProfile(updated);
+      try {
+        await updateFirestoreTheme(authUser.uid, theme, true);
+      } catch (err) {
+        console.error('Tema buluta kaydedilemedi:', err);
+      }
     }
-    showToast(`${theme} teması uygulandı.`);
+    showToast(`${theme} teması kişisel tercihin olarak kaydedildi.`);
+  };
+
+  const handleResetToDefaultTheme = async () => {
+    const def = siteConfig.defaultTheme;
+    setActiveTheme(def);
+    saveCustomThemePref(false);
+    saveSavedTheme(def);
+    setGuestHasCustomTheme(false);
+    const updated: UserProfileData = { ...profile, theme: def, hasCustomTheme: false };
+    setProfile(updated);
+    saveGuestProfile({ ...loadGuestProfile(), theme: def, hasCustomTheme: false });
+    if (authUser) {
+      try {
+        await updateFirestoreTheme(authUser.uid, def, false);
+      } catch (err) {
+        console.error('Varsayılan tema tercihi güncellenemedi:', err);
+      }
+    }
+    showToast(`Site varsayılan temasına (${def}) dönüldü.`);
   };
 
   const handleSaveProfileDetails = async (username: string, location: string) => {
@@ -441,8 +726,21 @@ export default function App() {
   };
 
   const openSurprise = (durationOverride?: DurationFilter) => {
-    const pick = pickSurpriseCard(durationOverride ?? quickDuration);
-    setSurpriseCard(pick);
+    const dur = durationOverride ?? quickDuration;
+    const pool = communityActivityCards
+      .filter((c) => !cardOverrides[c.id]?.hidden)
+      .map((c) => applyCardOverride(c, cardOverrides[c.id]))
+      .filter((c) => dur === 'Fark Etmez' || c.duration === dur);
+    if (pool.length > 0 && Math.random() < 0.25) {
+      setSurpriseCard(pool[Math.floor(Math.random() * pool.length)]);
+      setSurpriseFlipped(false);
+      return;
+    }
+    let pick = pickSurpriseCard(dur);
+    for (let attempt = 0; attempt < 6 && cardOverrides[pick.id]?.hidden; attempt++) {
+      pick = pickSurpriseCard(dur);
+    }
+    setSurpriseCard(applyCardOverride(pick, cardOverrides[pick.id]));
     setSurpriseFlipped(false);
   };
 
@@ -491,77 +789,462 @@ export default function App() {
         />
       </div>
 
-      {/* Top Bar Contract: Exactly 3 Zones (Brand — 5 Single-Line Nav Links — 1 Primary Action) */}
+      {/* Gentle Snowfall Overlay strictly for Yılbaşı theme */}
+      {activeTheme === 'Yılbaşı' && <SnowfallOverlay />}
+
+      {/* Mobile X-Style Top Header: Avatar — Brand — Bell */}
       <header
-        className="sticky top-0 z-30 border-b backdrop-blur-md"
+        className="md:hidden sticky top-0 z-30 border-b backdrop-blur-md"
         style={{
-          backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 88%, transparent)',
+          backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 90%, transparent)',
           borderColor: 'var(--border-hairline)',
         }}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Single-line Wordmark */}
+        <div className="px-4 h-13 flex items-center justify-between">
+          <button
+            type="button"
+            aria-label="Hesap ve menüyü aç"
+            onClick={() => setMobileDrawerOpen(true)}
+            className="w-8 h-8 rounded-full font-display text-xs font-bold flex items-center justify-center shrink-0 cursor-pointer border"
+            style={{
+              backgroundColor: 'var(--accent)',
+              color: 'var(--accent-contrast)',
+              borderColor: 'var(--border-strong)',
+            }}
+          >
+            {(profile.username || 'B').slice(0, 1).toLocaleUpperCase('tr-TR')}
+          </button>
+
           <button
             type="button"
             onClick={() => {
               setActiveTab('explore');
               setSelectedCategory(null);
+              setChatOpen(false);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="font-display text-xl font-bold tracking-tight whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-lg font-bold tracking-tight whitespace-nowrap shrink-0 cursor-pointer"
             style={{ color: 'var(--accent)' }}
           >
             BOŞLUK
           </button>
 
-          {/* Zone 2: 5 Clean Single-Line Nav Links */}
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium">
-            {(
-              [
-                { id: 'explore', label: 'Keşfet' },
-                { id: 'wordle', label: 'Kelime' },
-                { id: 'badges', label: 'Rozetler' },
-                { id: 'profile', label: 'Profil' },
-                { id: 'about', label: 'Hakkında' },
-              ] as const
-            ).map((item) => {
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigateTab(item.id, 'overview')}
-                  className="py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors border-b-2"
-                  style={{
-                    color: active ? 'var(--text-primary)' : 'var(--text-muted)',
-                    borderColor: active ? 'var(--accent)' : 'transparent',
-                  }}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Zone 3: 1 Primary Action */}
-          <div className="shrink-0">
+          <div className="flex items-center gap-0.5 shrink-0">
             <button
               type="button"
-              onClick={() => openSurprise()}
-              className="min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition-opacity hover:opacity-90"
+              aria-label="Günlük ve Ajanda defterini aç"
+              onClick={() => {
+                setChatOpen(false);
+                navigateTab('journal', 'overview');
+              }}
+              className="w-9 h-9 rounded-full inline-flex items-center justify-center cursor-pointer transition-colors"
               style={{
-                backgroundColor: 'var(--accent)',
-                color: 'var(--accent-contrast)',
+                backgroundColor: activeTab === 'journal' && !chatOpen ? 'var(--accent-soft)' : 'transparent',
+                color: 'var(--accent)',
               }}
             >
-              <Dice5 className="w-4 h-4" />
-              Beni Şaşırt
+              <JournalMonogram className="w-[22px] h-[22px]" color="currentColor" ornate />
+            </button>
+            <button
+              type="button"
+              aria-label="Günlük bildirimler"
+              onClick={() => setReminderModalOpen(true)}
+              className="relative w-9 h-9 rounded-full inline-flex items-center justify-center cursor-pointer"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              <BellRing className="w-5 h-5" />
+              {reminderPrefs.enabled && (
+                <span
+                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                />
+              )}
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Content Container */}
-      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10">
+      {/* X-Style Responsive Shell: Mobile 1-col | Tablet 2-col | Desktop 3-col */}
+      <div className="relative z-10 flex-1 w-full max-w-[1440px] mx-auto flex">
+        {/* Desktop Left Sticky Navigation Rail */}
+        <aside
+          aria-label="Ana Menü"
+          className="hidden md:flex md:w-[76px] xl:w-[244px] shrink-0 flex-col justify-between sticky top-0 h-screen py-4 px-2.5 xl:px-4 border-r backdrop-blur-md"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 82%, transparent)',
+            borderColor: 'var(--border-hairline)',
+          }}
+        >
+          <div className="space-y-4">
+            {/* Brand Mark */}
+            <button
+              type="button"
+              onClick={() => {
+                setChatOpen(false);
+                setActiveTab('explore');
+                setSelectedCategory(null);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="w-full h-11 px-2 xl:px-3 rounded-full flex items-center justify-center xl:justify-start cursor-pointer transition-opacity hover:opacity-85"
+              style={{ color: 'var(--accent)' }}
+            >
+              <span className="xl:hidden font-display text-2xl font-bold leading-none">
+                {(siteConfig.siteTitle || 'B').slice(0, 1).toLocaleUpperCase('tr-TR')}
+              </span>
+              <span className="hidden xl:inline font-display text-2xl font-bold tracking-tight truncate">
+                {siteConfig.siteTitle || 'BOŞLUK'}
+              </span>
+            </button>
+
+            {/* Primary Vertical X-Style Nav Stack */}
+            <nav className="flex flex-col gap-1">
+              {(
+                [
+                  {
+                    id: 'explore',
+                    label: 'Keşfet',
+                    Icon: Home,
+                    active: activeTab === 'explore' && !chatOpen,
+                    badge: 0,
+                    onClick: () => {
+                      setChatOpen(false);
+                      navigateTab('explore', 'overview');
+                    },
+                  },
+                  {
+                    id: 'journal',
+                    label: 'Günlük',
+                    Icon: ({ className, style: iconStyle }: { className?: string; strokeWidth?: number; style?: React.CSSProperties }) => (
+                      <span className={className} style={iconStyle}>
+                        <JournalMonogram className="w-full h-full" color="currentColor" ornate />
+                      </span>
+                    ),
+                    active: activeTab === 'journal' && !chatOpen,
+                    badge: 0,
+                    onClick: () => {
+                      setChatOpen(false);
+                      navigateTab('journal', 'overview');
+                    },
+                  },
+                  {
+                    id: 'wordle',
+                    label: 'Kelime',
+                    Icon: Grid3X3,
+                    active: activeTab === 'wordle' && !chatOpen,
+                    badge: 0,
+                    onClick: () => {
+                      setChatOpen(false);
+                      navigateTab('wordle', 'overview');
+                    },
+                  },
+                  {
+                    id: 'badges',
+                    label: 'Rozetler',
+                    Icon: Award,
+                    active: activeTab === 'badges' && !chatOpen,
+                    badge: 0,
+                    onClick: () => {
+                      setChatOpen(false);
+                      navigateTab('badges', 'overview');
+                    },
+                  },
+                  {
+                    id: 'chat',
+                    label: 'Mesajlar',
+                    Icon: Mail,
+                    active: chatOpen,
+                    badge: chatBadgeCount,
+                    onClick: () => setChatOpen((prev) => !prev),
+                  },
+                  {
+                    id: 'collection',
+                    label: 'Koleksiyon',
+                    Icon: Bookmark,
+                    active: activeTab === 'profile' && profileSubTab === 'collection' && !chatOpen,
+                    badge: 0,
+                    onClick: () => {
+                      setChatOpen(false);
+                      navigateTab('profile', 'collection');
+                    },
+                  },
+                  {
+                    id: 'profile',
+                    label: 'Profil',
+                    Icon: UserIcon,
+                    active: activeTab === 'profile' && profileSubTab === 'overview' && !chatOpen,
+                    badge: 0,
+                    onClick: () => {
+                      setChatOpen(false);
+                      navigateTab('profile', 'overview');
+                    },
+                  },
+                  {
+                    id: 'requests',
+                    label: canMod ? 'İstek & Yönetim' : 'İstek & Eser',
+                    Icon: PlusCircle,
+                    active: activeTab === 'requests' && !chatOpen,
+                    badge: canMod ? pendingModCount : 0,
+                    onClick: () => {
+                      setChatOpen(false);
+                      setRequestsInitView(canMod && pendingModCount > 0 ? 'moderate' : 'feed');
+                      navigateTab('requests', 'overview');
+                    },
+                  },
+                  {
+                    id: 'reminders',
+                    label: 'Bildirimler',
+                    Icon: BellRing,
+                    active: reminderModalOpen,
+                    badge: 0,
+                    onClick: () => setReminderModalOpen(true),
+                  },
+                  {
+                    id: 'about',
+                    label: 'Hakkında',
+                    Icon: Info,
+                    active: activeTab === 'about' && !chatOpen,
+                    badge: 0,
+                    onClick: () => {
+                      setChatOpen(false);
+                      navigateTab('about', 'overview');
+                    },
+                  },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={item.label}
+                  onClick={item.onClick}
+                  className="group w-full h-11 px-2 xl:px-3.5 rounded-full flex items-center justify-center xl:justify-start gap-3.5 cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor: item.active ? 'var(--accent-soft)' : 'transparent',
+                    color: item.active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  }}
+                >
+                  <span className="relative inline-flex items-center justify-center shrink-0">
+                    <item.Icon
+                      className="w-[22px] h-[22px]"
+                      strokeWidth={item.active ? 2.4 : 1.9}
+                      style={{ color: item.active ? 'var(--accent)' : 'currentColor' }}
+                    />
+                    {item.badge > 0 && (
+                      <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold font-mono-num flex items-center justify-center">
+                        {item.badge}
+                      </span>
+                    )}
+                    {item.id === 'reminders' && reminderPrefs.enabled && (
+                      <span
+                        className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full"
+                        style={{ backgroundColor: 'var(--accent)' }}
+                      />
+                    )}
+                  </span>
+                  <span
+                    className={`hidden xl:inline text-[15px] whitespace-nowrap truncate ${
+                      item.active ? 'font-bold' : 'font-medium'
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                </button>
+              ))}
+            </nav>
+
+            {/* Primary X-Style Action Button */}
+            <button
+              type="button"
+              onClick={() => openSurprise()}
+              title="Beni Şaşırt"
+              className="w-full h-11 xl:h-12 rounded-full font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer transition-transform hover:-translate-y-0.5 active:translate-y-0 shadow-md"
+              style={{
+                backgroundColor: 'var(--accent)',
+                color: 'var(--accent-contrast)',
+                boxShadow: 'var(--chat-btn-shadow, 0 8px 22px -10px rgba(0,0,0,0.35))',
+              }}
+            >
+              <Dice5 className="w-5 h-5 shrink-0" />
+              <span className="hidden xl:inline whitespace-nowrap">Beni Şaşırt</span>
+            </button>
+          </div>
+
+          {/* Bottom Pinned Account Card (X-Style) */}
+          <div
+            className="pt-3 border-t flex items-center justify-center xl:justify-between gap-2.5"
+            style={{ borderColor: 'var(--border-hairline)' }}
+          >
+            <button
+              type="button"
+              onClick={() => navigateTab('profile', 'overview')}
+              className="flex items-center gap-2.5 min-w-0 cursor-pointer text-left"
+              title={`${profile.username} · Seviye ${profile.level}`}
+            >
+              <div
+                className="w-9 h-9 rounded-full font-display text-sm font-bold flex items-center justify-center shrink-0 border"
+                style={{
+                  backgroundColor: 'var(--accent)',
+                  color: 'var(--accent-contrast)',
+                  borderColor: 'var(--border-strong)',
+                }}
+              >
+                {(profile.username || 'B').slice(0, 1).toLocaleUpperCase('tr-TR')}
+              </div>
+              <div className="hidden xl:block min-w-0">
+                <p className="text-xs font-bold truncate">{profile.username}</p>
+                <p className="text-[11px] font-mono-num truncate" style={{ color: 'var(--text-muted)' }}>
+                  Sv.{profile.level} · {profile.xp}/{profile.maxXp} XP
+                </p>
+              </div>
+            </button>
+
+            {authUser ? (
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => void handleSignOut()}
+                title="Çıkış Yap"
+                className="hidden xl:inline-flex w-8 h-8 rounded-full items-center justify-center cursor-pointer shrink-0 border"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => void handleSignIn()}
+                title="Google ile Giriş Yap"
+                className="hidden xl:inline-flex px-2.5 py-1.5 rounded-full text-[10px] font-bold cursor-pointer shrink-0 border whitespace-nowrap"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--accent)',
+                  color: 'var(--accent)',
+                }}
+              >
+                Giriş
+              </button>
+            )}
+          </div>
+        </aside>
+
+        {/* Center Timeline Column */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          {/* Desktop Sticky Timeline Header Bar */}
+          <div
+            className="hidden md:flex sticky top-0 z-20 h-14 px-6 border-b backdrop-blur-md items-center justify-between gap-4"
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 84%, transparent)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div className="min-w-0 flex items-center gap-2.5">
+              <h2 className="font-display text-lg font-bold tracking-tight truncate">
+                {activeTab === 'explore'
+                  ? selectedCategory || 'Keşfet'
+                  : activeTab === 'journal'
+                  ? 'Günlük & Ajanda'
+                  : activeTab === 'wordle'
+                  ? 'Günlük Kelime'
+                  : activeTab === 'badges'
+                  ? 'Rozetler'
+                  : activeTab === 'requests'
+                  ? canMod
+                    ? 'İstekler & Yönetim'
+                    : 'Topluluk İstekleri'
+                  : activeTab === 'profile'
+                  ? profileSubTab === 'collection'
+                    ? 'Koleksiyon & Favoriler'
+                    : profileSubTab === 'settings'
+                    ? 'Tema & Ayarlar'
+                    : 'Profilim'
+                  : 'Hakkında'}
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {canMod && activeTab === 'explore' && !selectedCategory && (
+                editMode ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={savingSiteConfig}
+                      onClick={() => void handleSaveSiteConfig()}
+                      className="h-8 px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                      style={{ backgroundColor: '#16a34a', color: '#ffffff' }}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      {savingSiteConfig ? 'Kaydediliyor...' : 'Global Kaydet'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditMode(false)}
+                      className="h-8 px-3 rounded-full border text-xs font-semibold cursor-pointer whitespace-nowrap"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-hairline)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      Vazgeç
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleEnterEditMode}
+                    className="h-8 px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      borderColor: 'var(--accent)',
+                      color: 'var(--accent)',
+                    }}
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    Düzenle
+                  </button>
+                )
+              )}
+              {selectedCategory && activeTab === 'explore' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory(null)}
+                  className="h-8 px-3 rounded-full border text-xs font-semibold cursor-pointer whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  Tüm Kategoriler
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setChatOpen((prev) => !prev)}
+                className="h-8 px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                style={{
+                  backgroundColor: chatOpen ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                  borderColor: chatOpen ? 'var(--accent)' : 'var(--border-hairline)',
+                  color: chatOpen ? 'var(--accent)' : 'var(--text-primary)',
+                }}
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>Sohbet & PM</span>
+                {chatBadgeCount > 0 && (
+                  <span className="min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold font-mono-num flex items-center justify-center">
+                    {chatBadgeCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Main Content Container */}
+          <main className="flex-1 w-full px-4 sm:px-6 py-6 sm:py-8">
         {activeTab === 'explore' && !selectedCategory && (
           <div className="space-y-10">
             {/* Smart Daily Wordle In-App Notification Banner (shows until played or dismissed today) */}
@@ -634,6 +1317,122 @@ export default function App() {
               </section>
             )}
 
+            {/* Category & Announcement Moderation Bar (Shown Only While Editing) */}
+            {editMode && canMod && (
+              <section
+                className="rounded-2xl border p-4 sm:p-5 space-y-3"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--accent)',
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold" style={{ color: 'var(--accent)' }}>
+                    <Edit3 className="w-4 h-4" />
+                    <span>Kategori Düzenleme Modu ({getRoleLabel(effectiveRole)}) — Aşağıdaki kategori açıklamalarını güncelleyebilirsin</span>
+                  </div>
+                  {siteConfig.updatedByName && (
+                    <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      Son düzenleyen: {siteConfig.updatedByName}
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                  Tekil kartları düzenlemek veya hatalı/alakasız bir içeriği tüm siteden gizlemek için ilgili kategoriye girip üstteki <strong>Kartı Düzenle</strong> veya <strong>Gizle / Sil</strong> butonlarını kullanabilirsin.
+                </p>
+
+                <div className="space-y-2 pt-2 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={configDraft.announcementEnabled}
+                      onChange={(e) =>
+                        setConfigDraft((prev) => ({
+                          ...prev,
+                          announcementEnabled: e.target.checked,
+                        }))
+                      }
+                    />
+                    <span>Ana sayfada global duyuru bandını göster</span>
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={SITE_CONFIG_LIMITS.ANNOUNCEMENT_MAX}
+                    value={configDraft.announcementText}
+                    onChange={(e) =>
+                      setConfigDraft((prev) => ({ ...prev, announcementText: e.target.value }))
+                    }
+                    placeholder="Örn: Spor kategorisine çizimli antrenman rehberleri eklendi!"
+                    className="w-full min-h-[38px] px-3 rounded-lg border text-sm outline-none"
+                    style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-hairline)' }}
+                  />
+                </div>
+
+                {isSiteAdmin && (
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t"
+                    style={{ borderColor: 'var(--border-hairline)' }}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold">Ana Sayfa Başlangıç Teması (Admin)</p>
+                      <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        Misafirler ve kendi temasını kaydetmemiş kullanıcılar bu temayı görür.
+                      </p>
+                    </div>
+                    <select
+                      aria-label="Ana sayfa başlangıç teması"
+                      value={configDraft.defaultTheme}
+                      onChange={(e) =>
+                        setConfigDraft((prev) => ({
+                          ...prev,
+                          defaultTheme: e.target.value as ThemeName,
+                        }))
+                      }
+                      className="min-h-[38px] px-3 rounded-lg border text-xs font-semibold outline-none cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--bg-canvas)',
+                        borderColor: 'var(--border-hairline)',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      {THEME_OPTIONS.map((t) => (
+                        <option key={t.name} value={t.name}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* Global Live Announcement Banner (Synced to ALL visitors) */}
+            {!editMode && siteConfig.announcementEnabled && siteConfig.announcementText && (
+              <section
+                className="rounded-2xl border px-4 py-3 flex items-center justify-between gap-3"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--accent)',
+                }}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Megaphone className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
+                  <p className="text-xs sm:text-sm font-medium">{siteConfig.announcementText}</p>
+                </div>
+                {canMod && (
+                  <button
+                    type="button"
+                    onClick={handleEnterEditMode}
+                    className="text-xs font-semibold cursor-pointer shrink-0 hover:underline"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    Düzenle
+                  </button>
+                )}
+              </section>
+            )}
+
             {/* Editorial Intro + Personal Progress Summary */}
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
               <div className="lg:col-span-7 space-y-3">
@@ -641,16 +1440,44 @@ export default function App() {
                   @{profile.username} · Seviye {profile.level} · {profile.xp}/{profile.maxXp} XP ·{' '}
                   {profile.completedCount} tamamlanan kart
                 </p>
-                <h1 className="font-display text-3xl sm:text-5xl font-bold leading-[1.1] tracking-tight max-w-2xl">
-                  Boş zamanını rastgele değil, keyifli bir kartla doldur.
-                </h1>
-                <p
-                  className="text-sm sm:text-base leading-relaxed max-w-xl"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  Dokuz kategorinin tamamı webden canlı kapaklar, film/dizi/anime afişleri,
-                  görsel tarifler ve rehberlerle otomatik güncellenir. Süreni seç, kartı çevir ve başla.
-                </p>
+                {editMode ? (
+                  <div className="space-y-2.5">
+                    <input
+                      type="text"
+                      maxLength={SITE_CONFIG_LIMITS.HERO_TITLE_MAX}
+                      value={configDraft.heroTitle}
+                      onChange={(e) =>
+                        setConfigDraft((prev) => ({ ...prev, heroTitle: e.target.value }))
+                      }
+                      aria-label="Ana başlık"
+                      className="w-full px-3 py-2 rounded-xl border font-display text-2xl font-bold outline-none"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--accent)' }}
+                    />
+                    <textarea
+                      rows={3}
+                      maxLength={SITE_CONFIG_LIMITS.HERO_SUBTITLE_MAX}
+                      value={configDraft.heroSubtitle}
+                      onChange={(e) =>
+                        setConfigDraft((prev) => ({ ...prev, heroSubtitle: e.target.value }))
+                      }
+                      aria-label="Alt açıklama"
+                      className="w-full px-3 py-2 rounded-xl border text-sm outline-none"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-strong)' }}
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <h1 className="font-display text-3xl sm:text-5xl font-bold leading-[1.1] tracking-tight max-w-2xl">
+                      {siteConfig.heroTitle}
+                    </h1>
+                    <p
+                      className="text-sm sm:text-base leading-relaxed max-w-xl"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      {siteConfig.heroSubtitle}
+                    </p>
+                  </>
+                )}
               </div>
 
               {/* Quick Surprise & Duration Panel */}
@@ -730,6 +1557,50 @@ export default function App() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {CATEGORIES.map((cat) => {
                   const doneInCat = profile.categoryCounts[cat.name] || 0;
+                  const taglineText =
+                    siteConfig.categoryTaglines[cat.name] || cat.tagline;
+                  if (editMode) {
+                    return (
+                      <div
+                        key={cat.name}
+                        className="rounded-2xl border overflow-hidden flex flex-col"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--accent)',
+                        }}
+                      >
+                        <CategoryBubbleVisual
+                          category={cat.name}
+                          accentTint={cat.accentTint}
+                          theme={activeTheme}
+                        />
+                        <div className="p-4 space-y-2">
+                          <h3 className="font-display text-base font-bold">{cat.name}</h3>
+                          <textarea
+                            rows={2}
+                            maxLength={SITE_CONFIG_LIMITS.TAGLINE_MAX}
+                            value={
+                              configDraft.categoryTaglines[cat.name] ?? cat.tagline
+                            }
+                            onChange={(e) =>
+                              setConfigDraft((prev) => ({
+                                ...prev,
+                                categoryTaglines: {
+                                  ...prev.categoryTaglines,
+                                  [cat.name]: e.target.value,
+                                },
+                              }))
+                            }
+                            className="w-full px-2.5 py-1.5 rounded-lg border text-xs outline-none"
+                            style={{
+                              backgroundColor: 'var(--bg-canvas)',
+                              borderColor: 'var(--border-hairline)',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  }
                   return (
                     <button
                       key={cat.name}
@@ -764,7 +1635,7 @@ export default function App() {
                             className="text-xs leading-relaxed mt-1.5 line-clamp-2"
                             style={{ color: 'var(--text-secondary)' }}
                           >
-                            {cat.tagline}
+                            {taglineText}
                           </p>
                         </div>
 
@@ -901,9 +1772,32 @@ export default function App() {
             category={selectedCategory}
             onBack={() => setSelectedCategory(null)}
             savedCards={savedCards}
+            communityCards={communityActivityCards}
+            categoryTaglineOverride={siteConfig.categoryTaglines[selectedCategory]}
+            cardOverrides={cardOverrides}
+            canModerate={canMod}
+            authUser={authUser}
+            actorName={profile.username || authUser?.displayName || getRoleLabel(effectiveRole)}
+            onSaveCategoryTagline={handleSaveCategoryTagline}
+            onNotify={(msg) => showToast(msg)}
+            onOpenSubmit={(cat) => {
+              setRequestsInitCategory(cat);
+              setRequestsInitView('submit');
+              navigateTab('requests', 'overview');
+            }}
             onToggleFavorite={handleToggleFavorite}
             onCompleteCard={handleCompleteCard}
             busyAction={busyAction}
+          />
+        )}
+
+        {activeTab === 'journal' && (
+          <JournalView
+            authUser={authUser}
+            activeTheme={activeTheme}
+            onSignIn={handleSignIn}
+            authBusy={authBusy}
+            onNotify={showToast}
           />
         )}
 
@@ -926,6 +1820,23 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'requests' && (
+          <SubmissionsView
+            authUser={authUser}
+            profile={profile}
+            effectiveRole={effectiveRole}
+            approvedSubmissions={approvedSubmissions}
+            savedCards={savedCards}
+            initialCategory={requestsInitCategory}
+            initialView={requestsInitView}
+            onSignIn={handleSignIn}
+            authBusy={authBusy}
+            onToggleFavorite={handleToggleFavorite}
+            onCompleteCard={handleCompleteCard}
+            onNotify={showToast}
+          />
+        )}
+
         {activeTab === 'profile' && (
           <ProfileView
             authUser={authUser}
@@ -941,6 +1852,11 @@ export default function App() {
             onSignOut={handleSignOut}
             onSaveProfile={handleSaveProfileDetails}
             onSelectTheme={handleSelectTheme}
+            onResetToDefaultTheme={handleResetToDefaultTheme}
+            defaultTheme={siteConfig.defaultTheme}
+            hasCustomTheme={authUser ? Boolean(profile.hasCustomTheme) : guestHasCustomTheme}
+            isAdmin={isSiteAdmin}
+            onSaveDefaultTheme={handleSaveDefaultTheme}
             onToggleFavorite={handleToggleFavorite}
             onCompleteCard={handleCompleteCard}
             onExploreStart={() => {
@@ -963,17 +1879,17 @@ export default function App() {
         )}
       </main>
 
-      {/* Quiet Editorial Footer (Desktop) */}
+      {/* Quiet Editorial Footer (Center Column Desktop) */}
       <footer
-        className="relative z-10 hidden md:block border-t mt-8"
+        className="hidden md:block border-t mt-4"
         style={{ borderColor: 'var(--border-hairline)' }}
       >
         <div
-          className="max-w-7xl mx-auto px-6 lg:px-8 py-5 flex items-center justify-between text-xs"
+          className="px-6 py-4 flex items-center justify-between text-xs gap-4"
           style={{ color: 'var(--text-muted)' }}
         >
-          <span>BOŞLUK · Yüksel Kaya (dev.)</span>
-          <div className="flex items-center gap-6">
+          <span>BOŞLUK · Yüksel Kaya · Oğuz Han Özgür · Atakan Avsever</span>
+          <div className="flex items-center gap-5">
             <button
               type="button"
               onClick={() => navigateTab('profile', 'collection')}
@@ -990,13 +1906,6 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => navigateTab('badges')}
-              className="hover:underline cursor-pointer"
-            >
-              Rozetler
-            </button>
-            <button
-              type="button"
               onClick={() => navigateTab('about')}
               className="hover:underline cursor-pointer"
             >
@@ -1005,40 +1914,471 @@ export default function App() {
           </div>
         </div>
       </footer>
+        </div>
 
-      {/* Mobile Fixed Bottom Navigation Bar (5 Thumb-Friendly Tabs) */}
+        {/* Desktop Right Sticky Highlights Rail (X-Style) */}
+        <aside
+          aria-label="Öne Çıkanlar"
+          className="hidden lg:flex w-[276px] xl:w-[300px] shrink-0 flex-col gap-4 sticky top-0 h-screen overflow-y-auto bosluk-scroll py-4 px-4 border-l backdrop-blur-md"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 76%, transparent)',
+            borderColor: 'var(--border-hairline)',
+          }}
+        >
+          {/* Progress & XP Summary Card */}
+          <div
+            className="rounded-2xl border p-4 space-y-3"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-display text-sm font-bold">Seviye {profile.level}</span>
+              <span className="font-mono-num text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                {profile.xp}/{profile.maxXp} XP
+              </span>
+            </div>
+            <div
+              className="h-2 w-full rounded-full overflow-hidden"
+              style={{ backgroundColor: 'var(--bg-subtle)' }}
+            >
+              <div
+                className="h-full rounded-full transition-all duration-500"
+                style={{
+                  width: `${xpPercent}%`,
+                  backgroundColor: 'var(--accent)',
+                }}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2 pt-1 text-center">
+              <div
+                className="rounded-xl p-2"
+                style={{ backgroundColor: 'var(--bg-subtle)' }}
+              >
+                <p className="font-mono-num text-sm font-bold">{profile.completedCount}</p>
+                <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                  Tamamlanan
+                </p>
+              </div>
+              <div
+                className="rounded-xl p-2"
+                style={{ backgroundColor: 'var(--bg-subtle)' }}
+              >
+                <p className="font-mono-num text-sm font-bold">{profile.streakDays} gün</p>
+                <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                  Aktif Seri
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Daily Wordle Quick Card */}
+          <div
+            className="rounded-2xl border p-4 space-y-2.5"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-sm font-bold">Günün Kelimesi</h3>
+              <span className="text-[10px] font-mono-num" style={{ color: 'var(--accent)' }}>
+                5 harf
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+              {wordleToday.playedToday
+                ? 'Bugünkü kelimeyi oynadın! Yarın yeni kelimeyle devam et.'
+                : 'Türkçe günlük kelime bulmacasını 6 denemede çöz ve serini koru.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => navigateTab('wordle')}
+              className="w-full min-h-[36px] rounded-full text-xs font-semibold cursor-pointer"
+              style={{
+                backgroundColor: wordleToday.playedToday ? 'var(--bg-subtle)' : '#538d4e',
+                color: wordleToday.playedToday ? 'var(--text-primary)' : '#ffffff',
+              }}
+            >
+              {wordleToday.playedToday ? 'Sıralamayı Gör' : 'Hemen Oyna'}
+            </button>
+          </div>
+
+          {/* Compact Journal / Ajanda Quick Card */}
+          <div
+            className="rounded-2xl border p-4 space-y-2.5"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div className="flex items-center gap-2.5">
+              <JournalMonogram className="w-7 h-7 shrink-0" color="var(--accent)" ornate />
+              <div className="min-w-0">
+                <h3 className="font-display text-sm font-bold leading-tight">Günlük & Ajanda</h3>
+                <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                  Temana özel dolma kalem defterin
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setChatOpen(false);
+                navigateTab('journal', 'overview');
+              }}
+              className="w-full min-h-[36px] rounded-full text-xs font-semibold cursor-pointer border transition-opacity hover:opacity-85"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--accent)',
+              }}
+            >
+              Defterini Aç
+            </button>
+          </div>
+
+          {/* Growing Library Compact Status */}
+          <div
+            className="rounded-2xl border p-4 space-y-2"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-display text-xs font-bold">Büyüyen Kütüphane</span>
+              <span className="font-mono-num text-[11px] font-semibold" style={{ color: 'var(--accent)' }}>
+                {syncMeta.totalCatalogSize} kart
+              </span>
+            </div>
+            <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              {syncRunning && syncProgress
+                ? `Taranıyor (${syncProgress.done}/${syncProgress.total})...`
+                : '10 kategori her gün webden yeni içeriklerle otomatik güncellenir.'}
+            </p>
+            <button
+              type="button"
+              disabled={syncRunning}
+              onClick={() => void handleManualDailySync()}
+              className="w-full min-h-[34px] rounded-full border text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+              style={{
+                backgroundColor: 'var(--bg-subtle)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <RefreshCw className={`w-3 h-3 ${syncRunning ? 'animate-spin' : ''}`} />
+              {syncRunning ? 'Taranıyor...' : "Web'de Tara"}
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      {/* Mobile X-Style Slide-In Account Drawer */}
+      {mobileDrawerOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-50 flex bg-black/55 backdrop-blur-[2px]"
+          onClick={() => setMobileDrawerOpen(false)}
+        >
+          <aside
+            aria-label="Hesap Menüsü"
+            className="w-[78%] max-w-[300px] h-full border-r flex flex-col justify-between p-5 shadow-2xl overflow-y-auto bosluk-scroll"
+            style={{
+              backgroundColor: 'var(--bg-canvas)',
+              borderColor: 'var(--border-hairline)',
+              color: 'var(--text-primary)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-5">
+              {/* Profile Header */}
+              <div className="space-y-3">
+                <div className="flex items-start justify-between">
+                  <div
+                    className="w-11 h-11 rounded-full font-display text-base font-bold flex items-center justify-center"
+                    style={{
+                      backgroundColor: 'var(--accent)',
+                      color: 'var(--accent-contrast)',
+                    }}
+                  >
+                    {(profile.username || 'B').slice(0, 1).toLocaleUpperCase('tr-TR')}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Menüyü kapat"
+                    onClick={() => setMobileDrawerOpen(false)}
+                    className="w-9 h-9 rounded-full inline-flex items-center justify-center cursor-pointer"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div>
+                  <p className="font-display text-base font-bold leading-tight">
+                    {profile.username}
+                  </p>
+                  <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    @{profile.username.toLowerCase().replace(/\s+/g, '')} · Seviye {profile.level}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-4 text-xs">
+                  <span>
+                    <strong className="font-mono-num">{profile.completedCount}</strong>{' '}
+                    <span style={{ color: 'var(--text-muted)' }}>Tamamlanan</span>
+                  </span>
+                  <span>
+                    <strong className="font-mono-num">{profile.streakDays}</strong>{' '}
+                    <span style={{ color: 'var(--text-muted)' }}>Gün Seri</span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="border-t" style={{ borderColor: 'var(--border-hairline)' }} />
+
+              {/* X-Style Drawer Navigation Links */}
+              <div className="space-y-1">
+                {(
+                  [
+                    {
+                      label: 'Günlük & Ajanda',
+                      Icon: ({ className }: { className?: string }) => (
+                        <JournalMonogram className={className} color="var(--accent)" ornate />
+                      ),
+                      onClick: () => {
+                        setChatOpen(false);
+                        navigateTab('journal', 'overview');
+                      },
+                    },
+                    {
+                      label: 'Profilim',
+                      Icon: UserIcon,
+                      onClick: () => {
+                        setChatOpen(false);
+                        navigateTab('profile', 'overview');
+                      },
+                    },
+                    {
+                      label: 'Koleksiyon & Favoriler',
+                      Icon: Bookmark,
+                      onClick: () => {
+                        setChatOpen(false);
+                        navigateTab('profile', 'collection');
+                      },
+                    },
+                    {
+                      label: 'Rozetler',
+                      Icon: Award,
+                      onClick: () => {
+                        setChatOpen(false);
+                        navigateTab('badges');
+                      },
+                    },
+                    {
+                      label: canMod ? 'İstekler & Yönetim' : 'Eser / İstek Gönder',
+                      meta: canMod && pendingModCount > 0 ? `${pendingModCount} bekleyen` : undefined,
+                      Icon: PlusCircle,
+                      onClick: () => {
+                        setChatOpen(false);
+                        setRequestsInitView(canMod && pendingModCount > 0 ? 'moderate' : 'feed');
+                        navigateTab('requests', 'overview');
+                      },
+                    },
+                    {
+                      label: 'Günlük Bildirimler',
+                      Icon: BellRing,
+                      onClick: () => setReminderModalOpen(true),
+                    },
+                    {
+                      label: 'Hakkında & Destek',
+                      Icon: Info,
+                      onClick: () => {
+                        setChatOpen(false);
+                        navigateTab('about');
+                      },
+                    },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => {
+                      setMobileDrawerOpen(false);
+                      item.onClick();
+                    }}
+                    className="w-full min-h-[44px] px-2.5 rounded-xl flex items-center justify-between gap-3 text-sm font-semibold cursor-pointer transition-colors"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    <span className="flex items-center gap-3.5">
+                      <item.Icon className="w-5 h-5 shrink-0" />
+                      <span>{item.label}</span>
+                    </span>
+                    {'meta' in item && item.meta && (
+                      <span className="text-[11px] font-medium truncate max-w-[92px]" style={{ color: 'var(--text-muted)' }}>
+                        {item.meta}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Bottom Auth Action */}
+            <div className="pt-4 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+              {authUser ? (
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => {
+                    setMobileDrawerOpen(false);
+                    void handleSignOut();
+                  }}
+                  className="w-full min-h-[42px] px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <LogOut className="w-4 h-4" />
+                  Çıkış Yap
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => {
+                    setMobileDrawerOpen(false);
+                    void handleSignIn();
+                  }}
+                  className="w-full min-h-[42px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--accent)',
+                    color: 'var(--accent-contrast)',
+                  }}
+                >
+                  <Compass className="w-4 h-4" />
+                  Google ile Giriş Yap
+                </button>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Mobile X-Style Floating Action Button ("Beni Şaşırt") */}
+      {!chatOpen && (
+        <button
+          type="button"
+          aria-label="Beni Şaşırt - Rastgele kart çek"
+          onClick={() => openSurprise()}
+          className="md:hidden fixed bottom-[4.75rem] right-4 z-30 w-13 h-13 rounded-full shadow-xl flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+          style={{
+            backgroundColor: 'var(--accent)',
+            color: 'var(--accent-contrast)',
+            boxShadow: 'var(--chat-btn-shadow, 0 10px 26px -6px rgba(0,0,0,0.4))',
+          }}
+        >
+          <Dice5 className="w-6 h-6" />
+        </button>
+      )}
+
+      {/* Mobile X-Style Fixed Bottom Navigation Bar (5 Clean Familiar Icons) */}
       <nav
         aria-label="Mobil Gezinme"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t backdrop-blur-md"
         style={{
-          backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 92%, transparent)',
+          backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 94%, transparent)',
           borderColor: 'var(--border-hairline)',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >
-        <div className="grid grid-cols-5 h-15">
+        <div className="grid grid-cols-5 h-14">
           {(
             [
-              { id: 'explore', label: 'Keşfet', Icon: Compass },
-              { id: 'wordle', label: 'Kelime', Icon: Grid3X3 },
-              { id: 'badges', label: 'Rozetler', Icon: Award },
-              { id: 'profile', label: 'Profil', Icon: UserIcon },
-              { id: 'about', label: 'Hakkında', Icon: Info },
+              {
+                id: 'explore',
+                label: 'Keşfet',
+                Icon: Home,
+                active: activeTab === 'explore' && !chatOpen,
+                onClick: () => {
+                  setChatOpen(false);
+                  navigateTab('explore', 'overview');
+                },
+              },
+              {
+                id: 'wordle',
+                label: 'Kelime',
+                Icon: Grid3X3,
+                active: activeTab === 'wordle' && !chatOpen,
+                onClick: () => {
+                  setChatOpen(false);
+                  navigateTab('wordle', 'overview');
+                },
+              },
+              {
+                id: 'badges',
+                label: 'Rozetler',
+                Icon: Award,
+                active: activeTab === 'badges' && !chatOpen,
+                onClick: () => {
+                  setChatOpen(false);
+                  navigateTab('badges', 'overview');
+                },
+              },
+              {
+                id: 'chat',
+                label: 'Mesajlar',
+                Icon: Mail,
+                active: chatOpen,
+                badge: chatBadgeCount,
+                onClick: () => setChatOpen((prev) => !prev),
+              },
+              {
+                id: 'profile',
+                label: 'Profil',
+                Icon: UserIcon,
+                active: activeTab === 'profile' && !chatOpen,
+                onClick: () => {
+                  setChatOpen(false);
+                  navigateTab('profile', 'overview');
+                },
+              },
             ] as const
-          ).map(({ id, label, Icon }) => {
-            const active = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => navigateTab(id, 'overview')}
-                className="min-h-[48px] flex flex-col items-center justify-center gap-1 cursor-pointer"
-                style={{ color: active ? 'var(--accent)' : 'var(--text-muted)' }}
-              >
-                <Icon className="w-5 h-5" />
-                <span className="text-[10px] font-medium whitespace-nowrap">{label}</span>
-              </button>
-            );
-          })}
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-label={item.label}
+              aria-current={item.active ? 'page' : undefined}
+              onClick={item.onClick}
+              className="relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+              style={{ color: item.active ? 'var(--accent)' : 'var(--text-muted)' }}
+            >
+              <span className="relative inline-flex items-center justify-center">
+                <item.Icon
+                  className="w-[22px] h-[22px]"
+                  strokeWidth={item.active ? 2.4 : 1.85}
+                />
+                {'badge' in item && item.badge > 0 && !item.active && (
+                  <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold font-mono-num flex items-center justify-center">
+                    {item.badge}
+                  </span>
+                )}
+              </span>
+              <span className="sr-only">{item.label}</span>
+              {item.active && (
+                <span
+                  aria-hidden="true"
+                  className="w-1 h-1 rounded-full mt-0.5"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                />
+              )}
+            </button>
+          ))}
         </div>
       </nav>
 
@@ -1127,12 +2467,18 @@ export default function App() {
         />
       )}
 
-      {/* Global Community Recommendation Chat Widget (Bottom-Right) */}
+      {/* Global Community & Private PM Chat Widget (Desktop Bottom-Right / Mobile Bottom Bar) */}
       <CommunityChatWidget
         authUser={authUser}
         profile={profile}
         onSignIn={handleSignIn}
         authBusy={authBusy}
+        isOpen={chatOpen}
+        onOpenChange={setChatOpen}
+        onNotificationCountChange={setChatBadgeCount}
+        canModerate={canMod}
+        chatClearMinutes={siteConfig.chatClearMinutes}
+        onSaveChatClearMinutes={handleSaveChatClearMinutes}
       />
 
       {/* Subtle Feedback Toast */}

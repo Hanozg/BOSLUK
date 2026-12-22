@@ -4,6 +4,7 @@ import {
   OFFLINE_MEAL_FALLBACKS,
   STATIC_CATALOG,
 } from '../data/staticCatalog';
+import { generateWorkoutRecipes } from '../data/workoutsCatalog';
 import type { ActivityCard, CategoryName } from '../types/bosluk';
 import { sanitizeId } from '../types/bosluk';
 import { getDiscoveredCardsForDeck, loadDailyLibrary } from './dailyLibrarySync';
@@ -1140,6 +1141,216 @@ export async function fetchLiveAnimeManga(
 }
 
 // ==========================================
+// RASTGELE & AZ BİLİNEN MÜZİSYENLER (Müzik)
+// ==========================================
+
+const OBSCURE_MUSIC_SEEDS: Record<string, string[]> = {
+  'Bağımsız / Indie': [
+    'bedroom pop indie',
+    'unsigned indie band',
+    'diy shoegaze demo',
+    'dream pop cassette',
+    'indie tape ep',
+    'underground indie',
+  ],
+  'Lo-Fi & Chill': [
+    'lofi tape beats',
+    'rainy study beat',
+    'analog cassette chill',
+    'bedroom lofi instrumental',
+    'chillhop vinyl',
+    'dusty beats ep',
+  ],
+  'Akustik & Folk': [
+    'independent acoustic folk',
+    'campfire folk demo',
+    'indie singer songwriter',
+    'chamber folk session',
+    'fingerstyle guitar ep',
+    'nordic indie folk',
+  ],
+  'Elektronik / Synth': [
+    'underground synthwave',
+    'modular synth jam',
+    'analog synth ambient',
+    'minimal techno ep',
+    'vaporwave cassette',
+    'idm electronic indie',
+  ],
+  'Caz & Enstrümantal': [
+    'independent jazz trio',
+    'underground nu jazz',
+    'midnight saxophone quartet',
+    'spiritual jazz live',
+    'gypsy guitar trio',
+    'modal jazz quartet',
+  ],
+  'Alternatif Rock': [
+    'underground post rock',
+    'math rock ep',
+    'garage rock demo',
+    'krautrock psychedelic',
+    'indie post punk',
+    'noise pop band',
+  ],
+  'Anadolu Psikedelik': [
+    'anatolian psych',
+    'baglama indie',
+    'turkish psychedelic',
+    'anadolu folk rock',
+    'istanbul indie',
+    'saz groove',
+  ],
+  'Ortam / Ambient': [
+    'field recording ambient',
+    'drone ambient tape',
+    'sleep ambient piano',
+    'space ambient modular',
+    'rain forest ambient',
+    'minimal piano ambient',
+  ],
+};
+
+const MAINSTREAM_SKIP = new Set([
+  'various artists',
+  'taylor swift',
+  'drake',
+  'ed sheeran',
+  'billie eilish',
+  'the weeknd',
+  'dua lipa',
+  'ariana grande',
+  'beyonce',
+  'beyoncé',
+  'justin bieber',
+  'eminem',
+  'kanye west',
+  'bad bunny',
+  'coldplay',
+  'imagine dragons',
+  'bruno mars',
+  'rihanna',
+  'adele',
+  'maroon 5',
+  'katy perry',
+  'post malone',
+]);
+
+interface ITunesMusicTrack {
+  trackId?: number;
+  trackName?: string;
+  artistName?: string;
+  collectionName?: string;
+  primaryGenreName?: string;
+  releaseDate?: string;
+  artworkUrl100?: string;
+  previewUrl?: string;
+  trackViewUrl?: string;
+  trackTimeMillis?: number;
+}
+
+export async function fetchObscureMusicFromWeb(
+  subCategory: string,
+  page = 0,
+  forceRefresh = false
+): Promise<ActivityCard[]> {
+  const curated = STATIC_CATALOG.Müzik?.[subCategory] || [];
+  const seeds = OBSCURE_MUSIC_SEEDS[subCategory] || OBSCURE_MUSIC_SEEDS['Bağımsız / Indie'];
+
+  // Pick a varied seed query so repeated fetches surface completely different unknown musicians
+  const randomIdx = forceRefresh
+    ? Math.floor(Math.random() * seeds.length)
+    : (page + Math.floor(Math.random() * seeds.length)) % seeds.length;
+  const term = seeds[randomIdx];
+  const randomOffset = forceRefresh ? Math.floor(Math.random() * 45) : page * 12;
+
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 7000);
+    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(
+      term
+    )}&media=music&entity=song&limit=45&offset=${randomOffset}`;
+    const res = await fetch(url, { signal: controller.signal });
+    window.clearTimeout(timer);
+    if (!res.ok) return curated;
+
+    const json = (await res.json()) as { results?: ITunesMusicTrack[] };
+    const results = Array.isArray(json.results) ? json.results : [];
+
+    // Filter out mainstream / compilation duplicates and pick 1 song per unknown artist
+    const seenArtists = new Set<string>();
+    const candidates: ITunesMusicTrack[] = [];
+
+    for (const item of results) {
+      const artist = (item.artistName || '').trim();
+      const track = (item.trackName || '').trim();
+      if (!artist || !track) continue;
+      const lowerArtist = artist.toLowerCase();
+      if (MAINSTREAM_SKIP.has(lowerArtist) || lowerArtist.includes('soundtrack')) continue;
+      if (seenArtists.has(lowerArtist)) continue;
+      seenArtists.add(lowerArtist);
+      candidates.push(item);
+    }
+
+    // Random Fisher-Yates shuffle to guarantee truly random obscure discovery
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    }
+
+    const picked: ActivityCard[] = candidates.slice(0, 14).map((item, idx) => {
+      const artist = (item.artistName || 'Bağımsız Sanatçı').trim();
+      const track = (item.trackName || 'İsimsiz Parça').trim();
+      const album = (item.collectionName || 'Bağımsız Kayıt').trim();
+      const year = item.releaseDate ? item.releaseDate.slice(0, 4) : '';
+      const rawArt = item.artworkUrl100 || '';
+      const highResArt = rawArt ? rawArt.replace(/100x100bb/i, '600x600bb') : undefined;
+      const genre = item.primaryGenreName || subCategory;
+      const minutes = item.trackTimeMillis
+        ? Math.max(1, Math.round(item.trackTimeMillis / 60000))
+        : 3;
+      const cardId = sanitizeId(`muz_${item.trackId || `${subCategory}_${idx}_${Date.now()}`}`);
+      const safePreview =
+        item.previewUrl && /^https:\/\//i.test(item.previewUrl) ? item.previewUrl : undefined;
+      const safeLink =
+        item.trackViewUrl && /^https:\/\//i.test(item.trackViewUrl) ? item.trackViewUrl : undefined;
+
+      return {
+        id: cardId,
+        category: 'Müzik',
+        subCategory,
+        title: `${track} — ${artist}`,
+        duration: '15-30 Dakika',
+        summary: `Rastgele keşfedilen bağımsız müzisyen (${genre}${year ? `, ${year}` : ''}). Albüm: ${album}.`,
+        backSummary: `Ana akım listelerin dışından senin için rastgele seçilen bir keşif: "${track}" (${artist}). "${album}" kaydından yaklaşık ${minutes} dakikalık bu parçayı 30 saniyelik önizlemeyle dinleyebilir, beğenirsen sanatçının diğer işlerine göz atabilirsin.`,
+        steps: [
+          'Aşağıdaki "Dinle" butonuyla 30 saniyelik önizlemeyi başlat.',
+          'Parçanın atmosferini ve enstrüman kullanımını dinleyerek keşfet.',
+          'Beğenirsen kartı favorilerine ekle ya da "Web’den Yeni Çek" ile başka bir bilinmeyen sanatçıya geç.',
+        ],
+        poster: highResArt,
+        posterFit: 'poster',
+        audioPreviewUrl: safePreview,
+        externalUrl: safeLink,
+        creatorName: artist,
+        timerSeconds: Math.max(180, minutes * 60),
+        metaNote: `${genre}${year ? ` · ${year}` : ''} · Rastgele Keşif`,
+        webSourceLabel: 'Bağımsız Müzik',
+        source: 'itunes_music',
+      };
+    });
+
+    if (picked.length > 0) {
+      return dedupeCards([...picked, ...curated]);
+    }
+  } catch (err) {
+    console.warn('Rastgele müzik akışı alınamadı:', err);
+  }
+
+  return curated;
+}
+
+// ==========================================
 // BİRLEŞİK CANLI DESTE GETİRİCİ & "BENİ ŞAŞIRT"
 // ==========================================
 
@@ -1160,6 +1371,10 @@ export async function fetchRawDeckForSync(
     cards = await fetchTheMealDBRecipes(subCategory, page, forceRefresh);
   } else if (category === 'Anime & Manga') {
     cards = await fetchLiveAnimeManga(subCategory, page, forceRefresh);
+  } else if (category === 'Müzik') {
+    cards = await fetchObscureMusicFromWeb(subCategory, page, forceRefresh);
+  } else if (category === 'Spor') {
+    cards = generateWorkoutRecipes(subCategory, page);
   } else {
     cards = await fetchLiveHobbyCards(category, subCategory, page, forceRefresh);
   }
@@ -1173,7 +1388,8 @@ export async function fetchDeckCards(
   forceRefresh = false
 ): Promise<ActivityCard[]> {
   const liveCards = await fetchRawDeckForSync(category, subCategory, page, forceRefresh);
-  const discovered = getDiscoveredCardsForDeck(category, subCategory);
+  const discovered =
+    category === 'Spor' ? [] : getDiscoveredCardsForDeck(category, subCategory);
   return applySyncedPostersToDeck(dedupeCards([...liveCards, ...discovered]));
 }
 
@@ -1188,7 +1404,12 @@ export function getAllLoadedAndCuratedCards(): ActivityCard[] {
       all.push(...list);
     }
   }
-  all.push(...loadDailyLibrary());
+  const storedLib = loadDailyLibrary().filter(
+    (c) =>
+      c.category !== 'Spor' ||
+      (c.source !== 'openlibrary' && c.source !== 'wikipedia')
+  );
+  all.push(...storedLib);
   for (const list of Object.values(OFFLINE_BOOK_FALLBACKS)) {
     all.push(...list);
   }
@@ -1410,6 +1631,9 @@ export async function resolvePosterForCard(
         if (!foundUrl) foundUrl = await fetchWikipediaImage('en', `${term} manga`);
         if (!foundUrl) foundUrl = await fetchWikipediaImage('en', `${term} manhwa`);
         if (!foundUrl) foundUrl = await fetchWikipediaImage('tr', term);
+      } else if (card.category === 'Müzik') {
+        foundUrl = await fetchWikipediaImage('en', `${term} musician`);
+        if (!foundUrl) foundUrl = await fetchWikipediaImage('tr', `${term} müzik`);
       } else {
         foundUrl = await fetchWikipediaImage('tr', term);
         if (!foundUrl) foundUrl = await fetchWikipediaImage('en', term);

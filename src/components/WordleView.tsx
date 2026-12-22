@@ -202,6 +202,10 @@ export const WordleView: React.FC<WordleViewProps> = ({
   }, [notice]);
 
   const refreshLeaderboard = useCallback(async () => {
+    if (!authUser) {
+      setLeaderboard([]);
+      return;
+    }
     setBoardLoading(true);
     try {
       const rows = await loadGlobalWordleLeaderboard();
@@ -211,7 +215,7 @@ export const WordleView: React.FC<WordleViewProps> = ({
     } finally {
       setBoardLoading(false);
     }
-  }, []);
+  }, [authUser]);
 
   useEffect(() => {
     void refreshLeaderboard();
@@ -914,7 +918,7 @@ export const WordleView: React.FC<WordleViewProps> = ({
 
             <button
               type="button"
-              disabled={boardLoading || syncingScore}
+              disabled={!authUser || boardLoading || syncingScore}
               onClick={() => void refreshLeaderboard()}
               className="min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               style={{

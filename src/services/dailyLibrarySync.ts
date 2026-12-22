@@ -124,6 +124,7 @@ export function getDiscoveredCardsForDeck(
   category: CategoryName,
   subCategory?: string
 ): ActivityCard[] {
+  if (category === 'Spor') return [];
   const lib = loadDailyLibrary();
   return lib.filter(
     (c) => c.category === category && (!subCategory || c.subCategory === subCategory)
@@ -173,6 +174,7 @@ export async function runDailyLibrarySync(
   // Build today's rotating discovery targets across all 8 categories (1–2 rotating subcategories per category)
   const targets: Array<{ category: CategoryName; subCategory: string; page: number }> = [];
   for (const cat of CATEGORIES) {
+    if (cat.name === 'Spor') continue;
     const subs = cat.subCategories;
     const primarySub = subs[cycle % subs.length];
     const pageForCat = Math.floor(cycle / Math.max(1, subs.length)) % 5;

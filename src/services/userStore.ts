@@ -12,12 +12,13 @@ import {
   where,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import {
   ADMIN_EMAIL,
   BADGE_DEFINITIONS,
   BLUEPRINT_LIMITS,
   EMPTY_CATEGORY_COUNTS,
+  THEME_OPTIONS,
   getBadgeProgress,
   sanitizeId,
   type ActivityCard,
@@ -32,6 +33,55 @@ import {
 
 const GUEST_PROFILE_KEY = 'bosluk_guest_profile_v2';
 const GUEST_CARDS_KEY = 'bosluk_guest_saved_cards_v2';
+const ACTIVE_THEME_KEY = 'bosluk_active_theme_v1';
+const CUSTOM_THEME_KEY = 'bosluk_theme_custom_v1';
+
+export function isValidThemeName(value: unknown): value is ThemeName {
+  return typeof value === 'string' && THEME_OPTIONS.some((t) => t.name === value);
+}
+
+export function hasCustomThemePref(): boolean {
+  try {
+    return localStorage.getItem(CUSTOM_THEME_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveCustomThemePref(isCustom: boolean): void {
+  try {
+    if (isCustom) {
+      localStorage.setItem(CUSTOM_THEME_KEY, '1');
+    } else {
+      localStorage.removeItem(CUSTOM_THEME_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadSavedTheme(fallback: ThemeName = 'Orijinal Krem'): ThemeName {
+  try {
+    const direct = localStorage.getItem(ACTIVE_THEME_KEY);
+    if (isValidThemeName(direct)) return direct;
+    const rawGuest = localStorage.getItem(GUEST_PROFILE_KEY);
+    if (rawGuest) {
+      const parsed = JSON.parse(rawGuest) as Partial<UserProfileData>;
+      if (isValidThemeName(parsed.theme)) return parsed.theme;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return fallback;
+}
+
+export function saveSavedTheme(theme: ThemeName): void {
+  try {
+    localStorage.setItem(ACTIVE_THEME_KEY, theme);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export function getTodayIso(): string {
   const now = new Date();
@@ -45,7 +95,8 @@ export function createDefaultProfile(
   uid = 'guest_user',
   username = 'Maceracı',
   email = '',
-  theme: ThemeName = 'Orijinal Krem'
+  theme: ThemeName = 'Orijinal Krem',
+  hasCustomTheme = false
 ): UserProfileData {
   return {
     uid: sanitizeId(uid),
@@ -53,6 +104,7 @@ export function createDefaultProfile(
     email: email.trim().slice(0, BLUEPRINT_LIMITS.EMAIL_MAX),
     location: 'İstanbul, Türkiye',
     theme,
+    hasCustomTheme,
     xp: 0,
     maxXp: 100,
     level: 1,
@@ -76,6 +128,7 @@ export function loadGuestProfile(): UserProfileData {
     return {
       ...base,
       ...parsed,
+      theme: isValidThemeName(parsed.theme) ? parsed.theme : base.theme,
       categoryCounts: {
         ...EMPTY_CATEGORY_COUNTS,
         ...(parsed.categoryCounts || {}),
@@ -191,7 +244,8 @@ export function applyCardCompletionProgress(
 
 export async function ensureFirestoreUserProfile(
   user: User,
-  fallbackTheme: ThemeName
+  fallbackTheme: ThemeName,
+  fallbackHasCustomTheme = false
 ): Promise<UserProfileData> {
   const uid = sanitizeId(user.uid);
   const path = `users/${uid}`;
@@ -201,10 +255,22 @@ export async function ensureFirestoreUserProfile(
     const snap = await getDoc(ref);
     if (snap.exists()) {
       const data = snap.data() as Partial<UserProfileData>;
+      // Legacy accounts created before hasCustomTheme: treat Orijinal Krem as default, any other saved theme as custom
+      const resolvedCustom =
+        typeof data.hasCustomTheme === 'boolean'
+          ? data.hasCustomTheme
+          : isValidThemeName(data.theme) && data.theme !== 'Orijinal Krem';
       return {
-        ...createDefaultProfile(uid, user.displayName || 'Maceracı', user.email || '', fallbackTheme),
+        ...createDefaultProfile(
+          uid,
+          user.displayName || 'Maceracı',
+          user.email || '',
+          fallbackTheme,
+          resolvedCustom
+        ),
         ...data,
         uid,
+        hasCustomTheme: resolvedCustom,
         categoryCounts: {
           ...EMPTY_CATEGORY_COUNTS,
           ...(data.categoryCounts || {}),
@@ -220,7 +286,13 @@ export async function ensureFirestoreUserProfile(
       .trim()
       .slice(0, BLUEPRINT_LIMITS.USERNAME_MAX);
 
-    const newProfile = createDefaultProfile(uid, displayName, user.email || '', fallbackTheme);
+    const newProfile = createDefaultProfile(
+      uid,
+      displayName,
+      user.email || '',
+      fallbackTheme,
+      fallbackHasCustomTheme
+    );
 
     await setDoc(ref, {
       uid: newProfile.uid,
@@ -228,6 +300,7 @@ export async function ensureFirestoreUserProfile(
       email: newProfile.email,
       location: newProfile.location,
       theme: newProfile.theme,
+      hasCustomTheme: Boolean(newProfile.hasCustomTheme),
       xp: newProfile.xp,
       maxXp: newProfile.maxXp,
       level: newProfile.level,
@@ -268,12 +341,17 @@ export async function loadFirestoreSavedCards(
   }
 }
 
-export async function updateFirestoreTheme(uid: string, theme: ThemeName): Promise<void> {
+export async function updateFirestoreTheme(
+  uid: string,
+  theme: ThemeName,
+  hasCustomTheme = true
+): Promise<void> {
   const safeUid = sanitizeId(uid);
   const path = `users/${safeUid}`;
   try {
     await updateDoc(doc(db, 'users', safeUid), {
       theme,
+      hasCustomTheme: Boolean(hasCustomTheme),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -624,6 +702,7 @@ export async function syncWordleLeaderboardEntry(
 }
 
 export async function loadGlobalWordleLeaderboard(): Promise<WordleLeaderboardEntry[]> {
+  if (!auth.currentUser) return [];
   const colPath = 'wordleLeaderboard';
   try {
     const q = query(
