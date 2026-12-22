@@ -67,6 +67,7 @@ import { BadgeUnlockModal } from './components/BadgeUnlockModal';
 import { BadgesView } from './components/BadgesView';
 import { CategoryBubbleVisual } from './components/CategoryBubbleVisual';
 import { CategoryExplorer } from './components/CategoryExplorer';
+import { CommunityChatWidget } from './components/CommunityChatWidget';
 import { DailyReminderModal } from './components/DailyReminderPanel';
 import { FlipCard } from './components/FlipCard';
 import { ProfileView } from './components/ProfileView';
@@ -142,6 +143,7 @@ export default function App() {
   // Pre-warm live web cover pools silently in background & run daily growing library sync once per day
   useEffect(() => {
     void fetchDeckCards('Film', 'Animasyon', 0, false);
+    void fetchDeckCards('Anime & Manga', 'Manhwa', 0, false);
     void fetchDeckCards('Kitap', 'Roman', 0, false);
     void fetchDeckCards('Film', 'Aksiyon', 0, false);
     void fetchDeckCards('Dizi', 'Dram', 0, false);
@@ -463,12 +465,32 @@ export default function App() {
   };
 
   const xpPercent = Math.min(100, Math.round((profile.xp / Math.max(1, profile.maxXp)) * 100));
+  const activeThemeMeta = THEME_OPTIONS.find((t) => t.name === activeTheme) || THEME_OPTIONS[0];
 
   return (
     <div
-      className="min-h-screen flex flex-col pb-20 md:pb-0"
+      className="relative min-h-screen flex flex-col pb-20 md:pb-0"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
+      {/* Full-Site Ambient Theme Backdrop Layer */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      >
+        {activeThemeMeta.backdropImage && (
+          <img
+            src={activeThemeMeta.backdropImage}
+            alt=""
+            className="w-full h-full object-cover transition-opacity duration-500"
+            style={{ opacity: 'var(--site-backdrop-opacity)' as unknown as number }}
+          />
+        )}
+        <div
+          className="absolute inset-0 transition-all duration-500"
+          style={{ background: 'var(--site-scrim)' }}
+        />
+      </div>
+
       {/* Top Bar Contract: Exactly 3 Zones (Brand — 5 Single-Line Nav Links — 1 Primary Action) */}
       <header
         className="sticky top-0 z-30 border-b backdrop-blur-md"
@@ -539,7 +561,7 @@ export default function App() {
       </header>
 
       {/* Main Content Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10">
+      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10">
         {activeTab === 'explore' && !selectedCategory && (
           <div className="space-y-10">
             {/* Smart Daily Wordle In-App Notification Banner (shows until played or dismissed today) */}
@@ -626,8 +648,8 @@ export default function App() {
                   className="text-sm sm:text-base leading-relaxed max-w-xl"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Sekiz kategorinin tamamı webden canlı kapaklar, film/dizi afişleri, görsel
-                  tarifler ve rehberlerle otomatik güncellenir. Süreni seç, kartı çevir ve başla.
+                  Dokuz kategorinin tamamı webden canlı kapaklar, film/dizi/anime afişleri,
+                  görsel tarifler ve rehberlerle otomatik güncellenir. Süreni seç, kartı çevir ve başla.
                 </p>
               </div>
 
@@ -696,7 +718,7 @@ export default function App() {
               </div>
             </section>
 
-            {/* 8 Category Discovery Grid */}
+            {/* 9 Category Discovery Grid (3x3 Balanced) */}
             <section className="space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-xl sm:text-2xl font-bold">Canlı Keşif Desteleri</h2>
@@ -705,7 +727,7 @@ export default function App() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {CATEGORIES.map((cat) => {
                   const doneInCat = profile.categoryCounts[cat.name] || 0;
                   return (
@@ -847,7 +869,7 @@ export default function App() {
                       ? `Taranıyor (${syncProgress.done}/${syncProgress.total}): ${syncProgress.currentLabel}...`
                       : syncMeta.lastSyncDate
                       ? `Son otomatik web taraması: ${syncMeta.lastSyncDate} · Her gün açılışta yeni içerikler eklenir`
-                      : '8 kategori her gün webden otomatik taranır ve eksik yeni içerikler kütüphaneye eklenir.'}
+                      : '9 kategori her gün webden otomatik taranır ve eksik yeni içerikler kütüphaneye eklenir.'}
                   </p>
                 </div>
               </div>
@@ -939,7 +961,7 @@ export default function App() {
 
       {/* Quiet Editorial Footer (Desktop) */}
       <footer
-        className="hidden md:block border-t mt-8"
+        className="relative z-10 hidden md:block border-t mt-8"
         style={{ borderColor: 'var(--border-hairline)' }}
       >
         <div
@@ -1101,11 +1123,19 @@ export default function App() {
         />
       )}
 
+      {/* Global Community Recommendation Chat Widget (Bottom-Right) */}
+      <CommunityChatWidget
+        authUser={authUser}
+        profile={profile}
+        onSignIn={handleSignIn}
+        authBusy={authBusy}
+      />
+
       {/* Subtle Feedback Toast */}
       {toast && (
         <div
           role="status"
-          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 max-w-sm rounded-xl border px-4 py-3 text-sm font-medium shadow-lg"
+          className="fixed bottom-36 md:bottom-20 right-4 sm:right-5 z-50 max-w-sm rounded-xl border px-4 py-3 text-sm font-medium shadow-lg"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--accent)',

@@ -135,6 +135,14 @@ const CREST_PALETTES: Record<string, SvgCrestPalette> = {
     frameDark: '#6b102d',
     rayColor: '#fda4af',
   },
+  anime_ustasi: {
+    bgInner: '#5b214f',
+    bgOuter: '#1a0c24',
+    frameLight: '#fbcfe8',
+    frameMid: '#db2777',
+    frameDark: '#4a0d38',
+    rayColor: '#f472b6',
+  },
 };
 
 function renderSteamCrestMotif(badgeId: string): React.ReactNode {
@@ -347,6 +355,25 @@ function renderSteamCrestMotif(badgeId: string): React.ReactNode {
           <circle cx="70" cy="130" r="8" fill="url(#metalGold)" />
           <circle cx="130" cy="130" r="8" fill="url(#metalGold)" />
           <circle cx="100" cy="100" r="11" fill="#facc15" stroke="#ffffff" strokeWidth="2.5" />
+        </g>
+      );
+
+    case 'anime_ustasi':
+      return (
+        <g>
+          {/* Moonlit sakura rising disc & stylized torii silhouette */}
+          <circle cx="100" cy="96" r="40" fill="#fbcfe8" opacity="0.92" />
+          <circle cx="100" cy="96" r="33" fill="#f472b6" opacity="0.45" />
+          {/* Torii gate crest */}
+          <rect x="64" y="76" width="72" height="8" rx="4" fill="#3b0764" stroke="url(#metalGold)" strokeWidth="2" />
+          <rect x="70" y="90" width="60" height="6" rx="2" fill="#3b0764" />
+          <rect x="78" y="80" width="8" height="58" rx="2" fill="#3b0764" stroke="#fbcfe8" strokeWidth="1.5" />
+          <rect x="114" y="80" width="8" height="58" rx="2" fill="#3b0764" stroke="#fbcfe8" strokeWidth="1.5" />
+          {/* Golden star spark & falling sakura petals */}
+          <polygon points="100,46 104,58 116,62 104,66 100,78 96,66 84,62 96,58" fill="#fef08a" />
+          <ellipse cx="62" cy="118" rx="6" ry="3.5" transform="rotate(-25 62 118)" fill="#fce7f3" />
+          <ellipse cx="140" cy="108" rx="6" ry="3.5" transform="rotate(30 140 108)" fill="#fce7f3" />
+          <ellipse cx="132" cy="138" rx="5" ry="3" transform="rotate(-15 132 138)" fill="#fbcfe8" />
         </g>
       );
 

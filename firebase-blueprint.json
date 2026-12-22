@@ -31,7 +31,16 @@
         },
         "theme": {
           "type": "string",
-          "enum": ["Orijinal Krem", "Gece Moru", "Siber Mavi"],
+          "enum": [
+            "Orijinal Krem",
+            "Cyberpunk",
+            "Anime Sakura",
+            "Savaş & Çelik",
+            "Cozy Lo-Fi",
+            "Aşk & Romantik",
+            "Gece Moru",
+            "Siber Mavi"
+          ],
           "maxLength": 32,
           "description": "Active visual theme palette."
         },
@@ -113,7 +122,7 @@
         },
         "category": {
           "type": "string",
-          "enum": ["Kitap", "Film", "Dizi", "Satranç", "Yemek", "Spor", "Sudoku", "Örgü"],
+          "enum": ["Kitap", "Film", "Dizi", "Satranç", "Yemek", "Spor", "Sudoku", "Örgü", "Anime & Manga"],
           "maxLength": 32,
           "description": "Primary discovery category."
         },
@@ -352,6 +361,103 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "CommunityMessage": {
+      "title": "CommunityMessage",
+      "description": "Public non-PII message shared in the global community recommendation chat widget.",
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Sanitized message document ID."
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the author."
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Public display name of the author."
+        },
+        "senderLevel": {
+          "type": "number",
+          "description": "Author's level badge at send time (1..999)."
+        },
+        "topic": {
+          "type": "string",
+          "enum": ["Genel", "Kitap", "Film", "Dizi", "Anime & Manga", "Yemek", "Satranç", "Spor", "Sudoku", "Örgü"],
+          "maxLength": 24,
+          "description": "Recommendation category tag."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280,
+          "description": "Chat message or recommendation content."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when posted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": [
+        "messageId",
+        "senderUid",
+        "senderName",
+        "senderLevel",
+        "topic",
+        "text",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityPresence": {
+      "title": "CommunityPresence",
+      "description": "Non-PII presence heartbeat for active signed-in community chat members.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Public display name."
+        },
+        "level": {
+          "type": "number",
+          "description": "Current user level (1..999)."
+        },
+        "isOnline": {
+          "type": "boolean",
+          "description": "Whether the member currently has chat presence active."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest heartbeat."
+        }
+      },
+      "required": ["uid", "username", "level", "isOnline", "lastSeenAt"]
     }
   },
   "firestore": {
@@ -370,6 +476,14 @@
     "/wordleLeaderboard/{userId}": {
       "schema": { "$ref": "#/entities/WordleLeaderboardEntry" },
       "description": "Public non-PII daily 5-letter Wordle rankings for global and friend competitions."
+    },
+    "/communityMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/CommunityMessage" },
+      "description": "Real-time global community recommendation chat messages for signed-in members."
+    },
+    "/communityPresence/{userId}": {
+      "schema": { "$ref": "#/entities/CommunityPresence" },
+      "description": "Lightweight online presence heartbeats showing active chat members and their levels."
     }
   }
 }

@@ -119,6 +119,8 @@ interface ChessPuzzle {
   moveLabel: string;
   hint: string;
   successNote: string;
+  requiresCheck?: boolean;
+  requiresCheckmate?: boolean;
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -177,6 +179,7 @@ const CHESS_PUZZLES: ChessPuzzle[] = [
     moveLabel: 'Nc7+ (Çatal!)',
     hint: 'd5 karesindeki beyaz atı seç ve L çizerek hem e8 şahını hem a8 vezirini tehdit eden c7 karesine oyna.',
     successNote: 'Harika çatal! Nc7+ hamlesiyle hem şah çektin hem de siyah veziri kazandın.',
+    requiresCheck: true,
   },
   {
     id: 'back_rank_mate',
@@ -192,6 +195,41 @@ const CHESS_PUZZLES: ChessPuzzle[] = [
     moveLabel: 'Rd8# (Mat!)',
     hint: 'd1 karesindeki beyaz kaleyi seçip en üstteki d8 karesine indir.',
     successNote: 'Şah mat! Rd8# ile kusursuz bir koridor matı yaptın.',
+    requiresCheck: true,
+    requiresCheckmate: true,
+  },
+  {
+    id: 'queen_mate',
+    title: 'Vezir ve Şah Matı (Tek Hamlede Mat)',
+    prompt: 'Beyaz oynar: Beyaz şahın desteğiyle veziri oynayıp siyah şahı tek hamlede mat et!',
+    sideToMove: 'w',
+    board: {
+      g6: 'wK', e7: 'wQ',
+      h8: 'bK', b7: 'bP',
+    },
+    expectedFrom: 'e7',
+    expectedTo: 'g7',
+    moveLabel: 'Qg7# (Mat!)',
+    hint: 'e7 karesindeki beyaz veziri şahın koruduğu g7 karesine kaydır.',
+    successNote: 'Kusursuz! g6 şahının korumasıyla Qg7# hamlesi anında mat getirdi.',
+    requiresCheck: true,
+    requiresCheckmate: true,
+  },
+  {
+    id: 'bishop_check',
+    title: 'Fil Çapraz Şahı (Şah Çek Görevi)',
+    prompt: 'Beyaz oynar: b5 karesindeki fili doğru çapraza çekerek g8’deki siyah şaha doğrudan şah çek!',
+    sideToMove: 'w',
+    board: {
+      g1: 'wK', b5: 'wB', g2: 'wP', h2: 'wP',
+      g8: 'bK', g7: 'bP', h7: 'bP',
+    },
+    expectedFrom: 'b5',
+    expectedTo: 'c4',
+    moveLabel: 'Bc4+ (Şah!)',
+    hint: 'b5’teki fili a2–g8 uzun çaprazına yerleştir (c4 karesi).',
+    successNote: 'Tebrikler! Bc4+ hamlesiyle siyah şaha uzun çaprazdan temiz bir şah çektin.',
+    requiresCheck: true,
   },
   {
     id: 'pawn_square',
@@ -235,10 +273,174 @@ const CHESS_PUZZLES: ChessPuzzle[] = [
     moveLabel: 'Re1+ (Şiş!)',
     hint: 'a1 karesindeki beyaz kaleyi seç ve siyah şah ile kaleyi aynı dikeyde hizalayan e1 karesine götür.',
     successNote: 'Harika şiş! Re1+ şahından sonra siyah şah kaçınca e8 kalesi savunmasız kalır.',
+    requiresCheck: true,
   },
 ];
 
 const VERIFIED_CHESS_PUZZLES: ChessPuzzle[] = CHESS_PUZZLES;
+
+// ==========================================
+// 2B. REAL CHESS LEGALITY, CHECK & CHECKMATE VERIFIER
+// ==========================================
+
+function sqToCoords(sq: string): [number, number] {
+  return [FILES.indexOf(sq[0]), 8 - Number(sq[1])];
+}
+
+function coordsToSq(f: number, r: number): string {
+  return `${FILES[f]}${8 - r}`;
+}
+
+function isPathClear(
+  board: Record<string, PieceSymbol>,
+  f1: number,
+  r1: number,
+  f2: number,
+  r2: number
+): boolean {
+  const stepF = Math.sign(f2 - f1);
+  const stepR = Math.sign(r2 - r1);
+  let cf = f1 + stepF;
+  let cr = r1 + stepR;
+  while (cf !== f2 || cr !== r2) {
+    if (board[coordsToSq(cf, cr)]) return false;
+    cf += stepF;
+    cr += stepR;
+  }
+  return true;
+}
+
+function canPieceAttackSquare(
+  board: Record<string, PieceSymbol>,
+  fromSq: string,
+  toSq: string,
+  piece: PieceSymbol
+): boolean {
+  const [f1, r1] = sqToCoords(fromSq);
+  const [f2, r2] = sqToCoords(toSq);
+  const df = f2 - f1;
+  const dr = r2 - r1;
+  const adf = Math.abs(df);
+  const adr = Math.abs(dr);
+  const color = piece[0] as ChessColor;
+  const type = piece[1] as PieceType;
+
+  if (df === 0 && dr === 0) return false;
+
+  switch (type) {
+    case 'P': {
+      // Pawns attack diagonally forward by 1 square
+      const dir = color === 'w' ? -1 : 1;
+      return adr === 1 && dr === dir && adf === 1;
+    }
+    case 'N':
+      return (adf === 2 && adr === 1) || (adf === 1 && adr === 2);
+    case 'B':
+      return adf === adr && isPathClear(board, f1, r1, f2, r2);
+    case 'R':
+      return (df === 0 || dr === 0) && isPathClear(board, f1, r1, f2, r2);
+    case 'Q':
+      return (df === 0 || dr === 0 || adf === adr) && isPathClear(board, f1, r1, f2, r2);
+    case 'K':
+      return adf <= 1 && adr <= 1;
+  }
+}
+
+function isSquareAttacked(
+  board: Record<string, PieceSymbol>,
+  targetSq: string,
+  byColor: ChessColor
+): boolean {
+  for (const [sq, piece] of Object.entries(board)) {
+    if (!piece.startsWith(byColor)) continue;
+    if (canPieceAttackSquare(board, sq, targetSq, piece)) return true;
+  }
+  return false;
+}
+
+function findKingSquare(board: Record<string, PieceSymbol>, color: ChessColor): string | null {
+  const target: PieceSymbol = `${color}K`;
+  for (const [sq, piece] of Object.entries(board)) {
+    if (piece === target) return sq;
+  }
+  return null;
+}
+
+function isKingInCheck(board: Record<string, PieceSymbol>, kingColor: ChessColor): boolean {
+  const kingSq = findKingSquare(board, kingColor);
+  if (!kingSq) return false;
+  const enemy: ChessColor = kingColor === 'w' ? 'b' : 'w';
+  return isSquareAttacked(board, kingSq, enemy);
+}
+
+function canPieceMoveTo(
+  board: Record<string, PieceSymbol>,
+  fromSq: string,
+  toSq: string,
+  color: ChessColor
+): boolean {
+  const piece = board[fromSq];
+  if (!piece || !piece.startsWith(color)) return false;
+  if (fromSq === toSq) return false;
+
+  const target = board[toSq];
+  if (target && target.startsWith(color)) return false;
+
+  const type = piece[1] as PieceType;
+  const [f1, r1] = sqToCoords(fromSq);
+  const [f2, r2] = sqToCoords(toSq);
+  const df = f2 - f1;
+  const dr = r2 - r1;
+  const adf = Math.abs(df);
+  const adr = Math.abs(dr);
+
+  let geometryOk = false;
+  if (type === 'P') {
+    const dir = color === 'w' ? -1 : 1;
+    const startRank = color === 'w' ? 6 : 1;
+    if (df === 0 && !target) {
+      if (dr === dir) geometryOk = true;
+      else if (r1 === startRank && dr === 2 * dir && !board[coordsToSq(f1, r1 + dir)]) {
+        geometryOk = true;
+      }
+    } else if (adf === 1 && dr === dir && Boolean(target)) {
+      geometryOk = true;
+    }
+  } else {
+    geometryOk = canPieceAttackSquare(board, fromSq, toSq, piece);
+  }
+
+  if (!geometryOk) return false;
+
+  const nextBoard = { ...board };
+  nextBoard[toSq] = piece;
+  delete nextBoard[fromSq];
+  return !isKingInCheck(nextBoard, color);
+}
+
+function isCheckmate(board: Record<string, PieceSymbol>, kingColor: ChessColor): boolean {
+  if (!isKingInCheck(board, kingColor)) return false;
+  for (const [fromSq, piece] of Object.entries(board)) {
+    if (!piece.startsWith(kingColor)) continue;
+    for (let r = 0; r < 8; r++) {
+      for (let f = 0; f < 8; f++) {
+        if (canPieceMoveTo(board, fromSq, coordsToSq(f, r), kingColor)) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+function deterministicCardHash(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
 
 function pickInitialChessPuzzle(card: ActivityCard): number {
   const lower = `${card.id} ${card.title} ${card.subCategory}`.toLowerCase();
@@ -250,7 +452,7 @@ function pickInitialChessPuzzle(card: ActivityCard): number {
   if (lower.includes('s_ac2') || lower.includes('sicilya') || lower.includes('najdorf')) {
     return findIdx('najdorf');
   }
-  if (lower.includes('s_os1') || lower.includes('piyon') || lower.includes('kare')) {
+  if (lower.includes('s_os1') || lower.includes('geçer piyon') || lower.includes('terfi') || lower.includes('kare kuralı')) {
     return findIdx('pawn_square');
   }
   if (lower.includes('s_os2') || lower.includes('lucena') || lower.includes('köprü')) {
@@ -259,8 +461,23 @@ function pickInitialChessPuzzle(card: ActivityCard): number {
   if (lower.includes('s_tk1') || lower.includes('çatal')) {
     return findIdx('knight_fork');
   }
-  // Randomize across all verified puzzles for live web cards!
-  return Math.floor(Math.random() * VERIFIED_CHESS_PUZZLES.length);
+  if (lower.includes('şiş')) {
+    return findIdx('rook_skewer_verified');
+  }
+  if (lower.includes('koridor')) {
+    return findIdx('back_rank_mate');
+  }
+  if (lower.includes('mat')) {
+    return deterministicCardHash(card.id) % 2 === 0
+      ? findIdx('queen_mate')
+      : findIdx('back_rank_mate');
+  }
+  if (lower.includes('şah çek') || lower.includes('şah')) {
+    return findIdx('bishop_check');
+  }
+
+  // Strictly deterministic hash by card.id so "Tekrar Oyna" ALWAYS opens the exact same puzzle!
+  return deterministicCardHash(card.id) % VERIFIED_CHESS_PUZZLES.length;
 }
 
 // ==========================================
@@ -456,12 +673,12 @@ export const MiniGameChallenge: React.FC<MiniGameChallengeProps> = ({
 }) => {
   const isChess = card.category === 'Satranç';
 
-  // ---- CHESS STATE (Single atomic initializer so board always matches puzzle!) ----
-  const [chessIdx, setChessIdx] = useState<number>(() => pickInitialChessPuzzle(card));
-  const [board, setBoard] = useState<Record<string, PieceSymbol>>(() => {
-    const p = VERIFIED_CHESS_PUZZLES[chessIdx % VERIFIED_CHESS_PUZZLES.length];
-    return { ...p.board };
-  });
+  // ---- CHESS STATE (Deterministic per card + atomic board initializer!) ----
+  const initialChessIdx = useMemo(() => pickInitialChessPuzzle(card), [card]);
+  const [chessIdx, setChessIdx] = useState<number>(initialChessIdx);
+  const [board, setBoard] = useState<Record<string, PieceSymbol>>(() => ({
+    ...VERIFIED_CHESS_PUZZLES[initialChessIdx % VERIFIED_CHESS_PUZZLES.length].board,
+  }));
   const chessPuzzle = VERIFIED_CHESS_PUZZLES[chessIdx % VERIFIED_CHESS_PUZZLES.length];
   const [selectedSq, setSelectedSq] = useState<string | null>(null);
 
@@ -548,16 +765,55 @@ export const MiniGameChallenge: React.FC<MiniGameChallengeProps> = ({
     }
 
     if (selectedSq) {
-      if (selectedSq === chessPuzzle.expectedFrom && sq === chessPuzzle.expectedTo) {
-        const nextBoard = { ...board };
-        nextBoard[sq] = nextBoard[selectedSq];
-        delete nextBoard[selectedSq];
+      const legal = canPieceMoveTo(board, selectedSq, sq, chessPuzzle.sideToMove);
+      if (!legal) {
+        setFeedback({
+          type: 'error',
+          text: `${selectedSq} → ${sq} geçerli bir satranç hamlesi değil. Taşın hareket kuralına göre tekrar dene.`,
+        });
+        setSelectedSq(null);
+        return;
+      }
+
+      const nextBoard = { ...board };
+      nextBoard[sq] = nextBoard[selectedSq];
+      delete nextBoard[selectedSq];
+      const enemyColor: ChessColor = chessPuzzle.sideToMove === 'w' ? 'b' : 'w';
+      const deliversCheck = isKingInCheck(nextBoard, enemyColor);
+      const deliversMate = deliversCheck && isCheckmate(nextBoard, enemyColor);
+
+      // Strictly enforce check / checkmate mission conditions using real chess rules!
+      if (chessPuzzle.requiresCheckmate && !deliversMate) {
+        setFeedback({
+          type: 'error',
+          text: deliversCheck
+            ? `${selectedSq} → ${sq} ile şah çektin ama mat olmadı! Rakip şahın kaçamadığı veya engellenemediği mat hamlesini bul.`
+            : `${selectedSq} → ${sq} ile şah çekilmedi ve mat yapılmadı! Bu görevde rakip şahı mat etmelisin.`,
+        });
+        setSelectedSq(null);
+        return;
+      }
+
+      if (chessPuzzle.requiresCheck && !deliversCheck) {
+        setFeedback({
+          type: 'error',
+          text: `${selectedSq} → ${sq} ile şah çekilmedi! Taşını rakip şahı doğrudan tehdit edecek kareye oyna.`,
+        });
+        setSelectedSq(null);
+        return;
+      }
+
+      const isExpectedMove =
+        selectedSq === chessPuzzle.expectedFrom && sq === chessPuzzle.expectedTo;
+
+      // Allow expected solution OR a genuine mate on checkmate puzzles
+      if (isExpectedMove || (chessPuzzle.requiresCheckmate && deliversMate)) {
         setBoard(nextBoard);
         setSelectedSq(null);
         setSolved(true);
         setFeedback({
           type: 'success',
-          text: `${chessPuzzle.moveLabel} — ${chessPuzzle.successNote}`,
+          text: `${isExpectedMove ? chessPuzzle.moveLabel : `${selectedSq}→${sq}#`} — ${chessPuzzle.successNote}`,
         });
         if (!isCompleted) {
           onSuccessComplete(card);
@@ -565,7 +821,9 @@ export const MiniGameChallenge: React.FC<MiniGameChallengeProps> = ({
       } else {
         setFeedback({
           type: 'error',
-          text: `${selectedSq} → ${sq} öğretilen hedef hamle değil. Karttaki stratejiyi düşün veya ipucu al!`,
+          text: deliversCheck
+            ? `${selectedSq} → ${sq} ile şah çektin ancak kartta hedeflenen taktik hamle bu değil. İpucu alabilir veya tekrar deneyebilirsin!`
+            : `${selectedSq} → ${sq} öğretilen hedef hamle değil. Karttaki stratejiyi düşün veya ipucu al!`,
         });
         setSelectedSq(null);
       }
@@ -712,7 +970,7 @@ export const MiniGameChallenge: React.FC<MiniGameChallengeProps> = ({
                     const isSelected = selectedSq === sq;
                     const isSolvedTarget = solved && sq === chessPuzzle.expectedTo;
                     const isHintFrom =
-                      !solved && !selectedSq && sq === chessPuzzle.expectedFrom;
+                      showHint && !solved && !selectedSq && sq === chessPuzzle.expectedFrom;
 
                     return (
                       <button
@@ -773,7 +1031,7 @@ export const MiniGameChallenge: React.FC<MiniGameChallengeProps> = ({
                   style={{ color: 'var(--accent)' }}
                 >
                   <Shuffle className="w-3.5 h-3.5" />
-                  Başka Pozisyon
+                  Başka Alıştırma
                 </button>
               </div>
             </div>

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Bookmark, CheckCircle2, Search, X } from 'lucide-react';
+import { getCachedTurkish } from '../services/turkishTranslator';
 import type { ActivityCard, SavedCardRecord } from '../types/bosluk';
 import { CardArtwork } from './CardArtwork';
 import { FlipCard } from './FlipCard';
@@ -210,7 +211,7 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
                     className="text-xs leading-relaxed mt-1.5 line-clamp-2"
                     style={{ color: 'var(--text-secondary)' }}
                   >
-                    {rec.summary}
+                    {getCachedTurkish(rec.summary) || rec.summary}
                   </p>
                 </div>
 

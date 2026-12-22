@@ -141,36 +141,36 @@ const OLCEK_SOZLUGU: [RegExp, string][] = [
   [/\bto taste\b/gi, 'damak tadına göre'],
 ];
 
-const TARIF_KALIPLARI: [RegExp, string][] = [
-  [/preheat the oven to/gi, 'Fırını şu dereceye önceden ısıtın:'],
-  [/preheat the oven|preheat oven/gi, 'Fırını önceden ısıtın'],
-  [/bring a large pot of water to a boil/gi, 'Büyük bir tencere suyu kaynatın'],
-  [/bring to a boil/gi, 'Kaynamaya bırakın'],
-  [/boil water/gi, 'Suyu kaynatın'],
-  [/finely chop/gi, 'İnce ince doğrayın'],
-  [/chop the/gi, 'Doğrayın:'],
-  [/mix well/gi, 'İyice karıştırın'],
-  [/in a large bowl/gi, 'Geniş bir kapta'],
-  [/in a bowl/gi, 'Bir kapta'],
-  [/heat the oil|heat oil/gi, 'Yağı ısıtın'],
-  [/melt the butter/gi, 'Tereyağını eritin'],
-  [/add the/gi, 'Ekleyin:'],
-  [/cook until/gi, 'Şu kıvama gelene kadar pişirin:'],
-  [/bake for/gi, 'Şu süre kadar fırınlayın:'],
-  [/serve hot/gi, 'Sıcak servis yapın'],
-  [/serve warm/gi, 'Ilık servis yapın'],
-  [/serve immediately/gi, 'Hemen servis yapın'],
-  [/garnish with/gi, 'Şununla süsleyin:'],
-  [/season with/gi, 'Baharatlandırın:'],
-  [/stir occasionally/gi, 'Ara sıra karıştırın'],
-  [/simmer for/gi, 'Kısık ateşte şu kadar kaynatın:'],
-  [/simmer/gi, 'Kısık ateşte pişirin'],
-  [/remove from the heat|remove from heat/gi, 'Ocaktan alın'],
-  [/let it cool|allow to cool/gi, 'Soğumaya bırakın'],
-  [/drain and/gi, 'Süzün ve'],
-  [/whisk together/gi, 'Birlikte çırpın'],
-  [/enjoy!/gi, 'Afiyet olsun!'],
-];
+const GENRE_TR_MAP: Record<string, string> = {
+  Action: 'Aksiyon',
+  Adventure: 'Macera',
+  Comedy: 'Komedi',
+  Drama: 'Dram',
+  Fantasy: 'Fantastik',
+  Horror: 'Korku',
+  Mystery: 'Gizem',
+  Psychological: 'Psikolojik',
+  Romance: 'Romantik',
+  'Sci-Fi': 'Bilim Kurgu',
+  'Science-Fiction': 'Bilim Kurgu',
+  'Slice of Life': 'Gündelik Yaşam',
+  Sports: 'Spor',
+  Supernatural: 'Doğaüstü',
+  Thriller: 'Gerilim',
+  Crime: 'Suç',
+  History: 'Tarih',
+  Music: 'Müzik',
+  Family: 'Aile',
+  Documentary: 'Belgesel',
+};
+
+function translateGenres(genres?: string[]): string {
+  if (!genres || genres.length === 0) return '';
+  return genres
+    .slice(0, 3)
+    .map((g) => GENRE_TR_MAP[g] || g)
+    .join(' · ');
+}
 
 export const CeviriYardimcisi = {
   ulkeCevir(ulke: string | null | undefined): string {
@@ -203,18 +203,16 @@ export const CeviriYardimcisi = {
         'Sıcak veya ılık olarak servis edin.',
       ];
     }
-    let translated = raw;
-    for (const [regex, replacement] of TARIF_KALIPLARI) {
-      translated = translated.replace(regex, replacement);
-    }
-    const paragraphs = translated
+    // Split cleanly into crisp steps without mixing partial Turkish/English words;
+    // the automatic Turkish translator converts the entire step list cleanly.
+    const paragraphs = raw
       .split(/\r?\n+/)
       .map((line) => line.replace(/^\d+[.)]\s*/, '').trim())
       .filter((line) => line.length > 4);
 
     if (paragraphs.length > 1) return paragraphs.slice(0, 10);
 
-    return translated
+    return raw
       .split(/(?<=[.!?])\s+/)
       .map((s) => s.trim())
       .filter((s) => s.length > 6)
@@ -254,7 +252,7 @@ const MEMORY_CACHE = new Map<string, ActivityCard[]>();
 function readCache(key: string): ActivityCard[] | null {
   if (MEMORY_CACHE.has(key)) return MEMORY_CACHE.get(key) || null;
   try {
-    const raw = sessionStorage.getItem(`bosluk_v3_${key}`);
+    const raw = sessionStorage.getItem(`bosluk_v4_${key}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as ActivityCard[];
     if (Array.isArray(parsed) && parsed.length > 0) {
@@ -270,7 +268,7 @@ function readCache(key: string): ActivityCard[] | null {
 function writeCache(key: string, items: ActivityCard[]): void {
   MEMORY_CACHE.set(key, items);
   try {
-    sessionStorage.setItem(`bosluk_v3_${key}`, JSON.stringify(items));
+    sessionStorage.setItem(`bosluk_v4_${key}`, JSON.stringify(items));
   } catch {
     // Ignore quota errors
   }
@@ -283,7 +281,12 @@ export function clearApiCache(): number {
     const keysToRemove: string[] = [];
     for (let i = 0; i < sessionStorage.length; i++) {
       const k = sessionStorage.key(i);
-      if (k && (k.startsWith('bosluk_v3_') || k.startsWith('bosluk_cache_'))) {
+      if (
+        k &&
+        (k.startsWith('bosluk_v4_') ||
+          k.startsWith('bosluk_v3_') ||
+          k.startsWith('bosluk_cache_'))
+      ) {
         keysToRemove.push(k);
       }
     }
@@ -973,6 +976,170 @@ export async function fetchLiveHobbyCards(
 }
 
 // ==========================================
+// 6. ANİLİST CANLI ANİME, MANGA & MANHWA SERVİSİ
+// ==========================================
+
+interface AniListMedia {
+  id: number;
+  title?: { english?: string | null; romaji?: string | null };
+  description?: string | null;
+  averageScore?: number | null;
+  coverImage?: { extraLarge?: string | null; large?: string | null };
+  episodes?: number | null;
+  chapters?: number | null;
+  genres?: string[];
+  startDate?: { year?: number | null };
+  countryOfOrigin?: string | null;
+  format?: string | null;
+}
+
+const ANILIST_SUBCATEGORY_VARS: Record<
+  string,
+  { type: 'ANIME' | 'MANGA'; countryOfOrigin?: string; genreIn?: string[]; sort: string[] }
+> = {
+  'Anime (Shounen)': { type: 'ANIME', genreIn: ['Action', 'Adventure'], sort: ['POPULARITY_DESC'] },
+  'Anime (Seinen)': { type: 'ANIME', genreIn: ['Psychological', 'Thriller'], sort: ['SCORE_DESC'] },
+  'Anime (Slice of Life)': { type: 'ANIME', genreIn: ['Slice of Life'], sort: ['SCORE_DESC'] },
+  'Anime (Fantastik)': { type: 'ANIME', genreIn: ['Fantasy'], sort: ['SCORE_DESC'] },
+  Manga: { type: 'MANGA', countryOfOrigin: 'JP', sort: ['SCORE_DESC'] },
+  Manhwa: { type: 'MANGA', countryOfOrigin: 'KR', sort: ['SCORE_DESC'] },
+  Webtoon: { type: 'MANGA', countryOfOrigin: 'KR', sort: ['POPULARITY_DESC'] },
+  Romantik: { type: 'ANIME', genreIn: ['Romance'], sort: ['SCORE_DESC'] },
+};
+
+export async function fetchLiveAnimeManga(
+  subCategory: string,
+  page = 0,
+  forceRefresh = false
+): Promise<ActivityCard[]> {
+  const cacheKey = `anime_${subCategory}_p${page}`;
+  if (!forceRefresh) {
+    const cached = readCache(cacheKey);
+    if (cached) return cached;
+  }
+
+  const curated = STATIC_CATALOG['Anime & Manga']?.[subCategory] || [];
+  const cfg = ANILIST_SUBCATEGORY_VARS[subCategory] || ANILIST_SUBCATEGORY_VARS['Anime (Shounen)'];
+
+  const query = `
+    query ($page: Int, $perPage: Int, $type: MediaType, $sort: [MediaSort], $country: CountryCode, $genres: [String]) {
+      Page(page: $page, perPage: $perPage) {
+        media(type: $type, sort: $sort, countryOfOrigin: $country, genre_in: $genres, isAdult: false) {
+          id
+          title { english romaji }
+          description(asHtml: false)
+          averageScore
+          coverImage { extraLarge large }
+          episodes
+          chapters
+          genres
+          startDate { year }
+          countryOfOrigin
+          format
+        }
+      }
+    }
+  `;
+
+  const variables: Record<string, unknown> = {
+    page: page + 1,
+    perPage: 20,
+    type: cfg.type,
+    sort: cfg.sort,
+  };
+  if (cfg.countryOfOrigin) variables.country = cfg.countryOfOrigin;
+  if (cfg.genreIn) variables.genres = cfg.genreIn;
+
+  try {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8500);
+    const res = await fetch('https://graphql.anilist.co', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ query, variables }),
+      signal: controller.signal,
+    });
+    window.clearTimeout(timeout);
+
+    if (!res.ok) throw new Error(`AniList HTTP ${res.status}`);
+    const json = (await res.json()) as { data?: { Page?: { media?: AniListMedia[] } } };
+    const mediaList = json.data?.Page?.media || [];
+
+    const liveCards: ActivityCard[] = mediaList.map((item) => {
+      const title = item.title?.english || item.title?.romaji || 'Anime & Manga';
+      const cleanDesc = stripHtml(item.description);
+      const shortSummary =
+        cleanDesc.length > 140
+          ? `${cleanDesc.slice(0, 137)}...`
+          : cleanDesc || `${subCategory} kategorisinde öne çıkan yapım.`;
+      const year = item.startDate?.year ? String(item.startDate.year) : '';
+      const countLabel =
+        cfg.type === 'ANIME'
+          ? item.episodes
+            ? `${item.episodes} Bölüm`
+            : 'Anime'
+          : item.chapters
+          ? `${item.chapters} Bölüm`
+          : item.countryOfOrigin === 'KR'
+          ? 'Manhwa'
+          : 'Manga';
+      const originLabel =
+        item.countryOfOrigin === 'KR' ? 'Kore' : item.countryOfOrigin === 'JP' ? 'Japonya' : 'Asya';
+      const duration: ActivityCard['duration'] =
+        cfg.type === 'MANGA'
+          ? '1-2 Saat'
+          : item.episodes && item.episodes <= 13
+          ? '1-2 Saat'
+          : 'Tüm Gün!';
+      const score =
+        typeof item.averageScore === 'number' && item.averageScore > 0
+          ? Math.round((item.averageScore / 10) * 10) / 10
+          : undefined;
+
+      const genreTr = translateGenres(item.genres);
+      return {
+        id: sanitizeId(`ani_${item.id}`),
+        category: 'Anime & Manga',
+        subCategory,
+        title,
+        duration,
+        summary: shortSummary,
+        backSummary:
+          cleanDesc ||
+          `${title}, ${originLabel} çıkışlı ve ${subCategory.toLowerCase()} türünde öne çıkan popüler bir yapımdır.`,
+        poster: item.coverImage?.extraLarge || item.coverImage?.large || undefined,
+        posterFit: 'poster',
+        timerSeconds: 1500,
+        metaNote: `AniList · ${originLabel} · ${countLabel}${genreTr ? ` · ${genreTr}` : ''}${year ? ` · ${year}` : ''}`,
+        webSourceLabel:
+          item.countryOfOrigin === 'KR'
+            ? 'AniList Manhwa'
+            : cfg.type === 'MANGA'
+            ? 'AniList Manga'
+            : 'AniList Anime',
+        rating: score,
+        ratingScale: score !== undefined ? 10 : undefined,
+        ratingSource: score !== undefined ? 'AniList' : undefined,
+        source: 'anilist',
+      };
+    });
+
+    const merged = dedupeCards([...curated, ...liveCards]);
+    if (merged.length > 0) {
+      writeCache(cacheKey, merged);
+      return merged;
+    }
+  } catch (err) {
+    console.warn('AniList canlı akışı alınamadı:', err);
+  }
+
+  return curated;
+}
+
+// ==========================================
 // BİRLEŞİK CANLI DESTE GETİRİCİ & "BENİ ŞAŞIRT"
 // ==========================================
 
@@ -991,6 +1158,8 @@ export async function fetchRawDeckForSync(
     cards = await fetchLiveTvShows(subCategory, page, forceRefresh);
   } else if (category === 'Yemek') {
     cards = await fetchTheMealDBRecipes(subCategory, page, forceRefresh);
+  } else if (category === 'Anime & Manga') {
+    cards = await fetchLiveAnimeManga(subCategory, page, forceRefresh);
   } else {
     cards = await fetchLiveHobbyCards(category, subCategory, page, forceRefresh);
   }
@@ -1236,6 +1405,11 @@ export async function resolvePosterForCard(
         foundUrl = await fetchMealDBImageByTitle(term);
         if (!foundUrl) foundUrl = await fetchWikipediaImage('tr', term);
         if (!foundUrl) foundUrl = await fetchWikipediaImage('en', `${term} dish`);
+      } else if (card.category === 'Anime & Manga') {
+        foundUrl = await fetchWikipediaImage('en', `${term} anime`);
+        if (!foundUrl) foundUrl = await fetchWikipediaImage('en', `${term} manga`);
+        if (!foundUrl) foundUrl = await fetchWikipediaImage('en', `${term} manhwa`);
+        if (!foundUrl) foundUrl = await fetchWikipediaImage('tr', term);
       } else {
         foundUrl = await fetchWikipediaImage('tr', term);
         if (!foundUrl) foundUrl = await fetchWikipediaImage('en', term);

@@ -40,12 +40,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Theme Selector */}
       <section className="space-y-4">
-        <div className="flex items-center gap-2">
-          <Palette className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-          <h2 className="font-display text-lg font-bold">Tema Paleti</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Palette className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+            <h2 className="font-display text-lg font-bold">Tema & Atmosfer Galerisi</h2>
+          </div>
+          <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            {THEME_OPTIONS.length} tema · Arka plan, kategori görselleri & sohbet anında değişir
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {THEME_OPTIONS.map((theme) => {
             const selected = activeTheme === theme.name;
             return (
@@ -53,43 +58,86 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 key={theme.name}
                 type="button"
                 onClick={() => void onSelectTheme(theme.name)}
-                className="text-left rounded-2xl border p-5 flex flex-col justify-between gap-4 cursor-pointer transition-all"
+                className="group text-left rounded-2xl border overflow-hidden flex flex-col justify-between cursor-pointer transition-all hover:-translate-y-0.5"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: selected ? 'var(--accent)' : 'var(--border-hairline)',
-                  boxShadow: selected ? '0 0 0 1px var(--accent)' : 'none',
+                  boxShadow: selected ? '0 0 0 1.5px var(--accent)' : 'var(--card-shadow)',
                 }}
               >
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="font-display font-bold text-base">{theme.name}</span>
-                    {selected && (
-                      <span
-                        className="inline-flex items-center gap-1 text-xs font-semibold"
-                        style={{ color: 'var(--accent)' }}
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        Aktif
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                    {theme.subtitle}
-                  </p>
+                {/* Live Mini Backdrop + Chat Button Preview */}
+                <div
+                  className="relative h-24 w-full overflow-hidden"
+                  style={{
+                    background: theme.backdropImage
+                      ? theme.swatches[0]
+                      : `linear-gradient(135deg, ${theme.swatches[0]} 0%, ${theme.swatches[1]} 55%, ${theme.swatches[2]}33 100%)`,
+                  }}
+                >
+                  {theme.backdropImage && (
+                    <img
+                      src={theme.backdropImage}
+                      alt={`${theme.name} arka plan önizlemesi`}
+                      loading="lazy"
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  )}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent"
+                  />
+                  <span
+                    className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold text-white backdrop-blur-sm"
+                    style={{ backgroundColor: 'rgba(12, 12, 18, 0.58)' }}
+                  >
+                    {theme.vibeLabel}
+                  </span>
+                  {selected && (
+                    <span
+                      className="absolute top-2 right-2 w-6 h-6 rounded-full inline-flex items-center justify-center shadow"
+                      style={{
+                        backgroundColor: 'var(--accent)',
+                        color: 'var(--accent-contrast)',
+                      }}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </span>
+                  )}
+                  {/* Mini floating chat pill preview */}
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-2 right-2 px-2 py-0.5 rounded-lg text-[9px] font-bold text-white shadow"
+                    style={{ background: theme.chatPreviewGradient }}
+                  >
+                    Sohbet
+                  </span>
                 </div>
 
-                {/* Color Swatch Strip */}
-                <div className="flex items-center gap-2">
-                  {theme.swatches.map((hex, i) => (
-                    <span
-                      key={`${theme.name}-sw-${i}`}
-                      className="h-6 flex-1 rounded-lg border"
-                      style={{
-                        backgroundColor: hex,
-                        borderColor: 'rgba(128,128,128,0.25)',
-                      }}
-                    />
-                  ))}
+                {/* Details */}
+                <div className="p-3.5 flex-1 flex flex-col justify-between gap-3">
+                  <div>
+                    <p className="font-display font-bold text-sm leading-snug">{theme.name}</p>
+                    <p
+                      className="text-[11px] leading-relaxed mt-1 line-clamp-2"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      {theme.subtitle}
+                    </p>
+                  </div>
+
+                  {/* Color Swatch Strip */}
+                  <div className="flex items-center gap-1.5">
+                    {theme.swatches.map((hex, i) => (
+                      <span
+                        key={`${theme.name}-sw-${i}`}
+                        className="h-4 flex-1 rounded-md border"
+                        style={{
+                          backgroundColor: hex,
+                          borderColor: 'rgba(128,128,128,0.28)',
+                        }}
+                      />
+                    ))}
+                  </div>
                 </div>
               </button>
             );

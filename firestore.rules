@@ -41,16 +41,25 @@ service cloud.firestore {
     }
 
     function isValidTheme(theme) {
-      return theme is string && theme.size() <= 32 && theme in ['Orijinal Krem', 'Gece Moru', 'Siber Mavi'];
+      return theme is string && theme.size() <= 32 && theme in [
+        'Orijinal Krem',
+        'Cyberpunk',
+        'Anime Sakura',
+        'Savaş & Çelik',
+        'Cozy Lo-Fi',
+        'Aşk & Romantik',
+        'Gece Moru',
+        'Siber Mavi'
+      ];
     }
 
     function isValidCategory(cat) {
-      return cat is string && cat.size() <= 32 && cat in ['Kitap', 'Film', 'Dizi', 'Satranç', 'Yemek', 'Spor', 'Sudoku', 'Örgü'];
+      return cat is string && cat.size() <= 32 && cat in ['Kitap', 'Film', 'Dizi', 'Satranç', 'Yemek', 'Spor', 'Sudoku', 'Örgü', 'Anime & Manga'];
     }
 
     function isValidCategoryCounts(counts) {
       return counts is map
-        && counts.keys().hasOnly(['Kitap', 'Film', 'Dizi', 'Satranç', 'Yemek', 'Spor', 'Sudoku', 'Örgü'])
+        && counts.keys().hasOnly(['Kitap', 'Film', 'Dizi', 'Satranç', 'Yemek', 'Spor', 'Sudoku', 'Örgü', 'Anime & Manga'])
         && (!('Kitap' in counts) || (counts.Kitap is number && counts.Kitap >= 0 && counts.Kitap <= 10000))
         && (!('Film' in counts) || (counts.Film is number && counts.Film >= 0 && counts.Film <= 10000))
         && (!('Dizi' in counts) || (counts.Dizi is number && counts.Dizi >= 0 && counts.Dizi <= 10000))
@@ -58,7 +67,8 @@ service cloud.firestore {
         && (!('Yemek' in counts) || (counts.Yemek is number && counts.Yemek >= 0 && counts.Yemek <= 10000))
         && (!('Spor' in counts) || (counts.Spor is number && counts.Spor >= 0 && counts.Spor <= 10000))
         && (!('Sudoku' in counts) || (counts.Sudoku is number && counts.Sudoku >= 0 && counts.Sudoku <= 10000))
-        && (!('Örgü' in counts) || (counts['Örgü'] is number && counts['Örgü'] >= 0 && counts['Örgü'] <= 10000));
+        && (!('Örgü' in counts) || (counts['Örgü'] is number && counts['Örgü'] >= 0 && counts['Örgü'] <= 10000))
+        && (!('Anime & Manga' in counts) || (counts['Anime & Manga'] is number && counts['Anime & Manga'] >= 0 && counts['Anime & Manga'] <= 10000));
     }
 
     // ==========================================
@@ -186,6 +196,56 @@ service cloud.firestore {
         && data.lastAttempts is number && data.lastAttempts >= 0 && data.lastAttempts <= 6
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    // ==========================================
+    // Validation Blueprint: CommunityMessage
+    // ==========================================
+    function isValidCommunityTopic(topic) {
+      return topic is string && topic.size() <= 24 && topic in [
+        'Genel', 'Kitap', 'Film', 'Dizi', 'Anime & Manga',
+        'Yemek', 'Satranç', 'Spor', 'Sudoku', 'Örgü'
+      ];
+    }
+
+    function isValidCommunityMessage(data, messageId) {
+      return data.keys().hasAll([
+          'messageId', 'senderUid', 'senderName', 'senderLevel',
+          'topic', 'text', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'messageId', 'senderUid', 'senderName', 'senderLevel',
+          'topic', 'text', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.messageId)
+        && data.messageId == messageId
+        && isValidId(data.senderUid)
+        && data.senderUid == request.auth.uid
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 40
+        && data.senderLevel is number && data.senderLevel >= 1 && data.senderLevel <= 999
+        && isValidCommunityTopic(data.topic)
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 280
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ==========================================
+    // Validation Blueprint: CommunityPresence
+    // ==========================================
+    function isValidCommunityPresence(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'username', 'level', 'isOnline', 'lastSeenAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'level', 'isOnline', 'lastSeenAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 40
+        && data.level is number && data.level >= 1 && data.level <= 999
+        && data.isOnline is bool
+        && data.lastSeenAt is timestamp;
     }
 
     // ==========================================
@@ -349,6 +409,51 @@ service cloud.firestore {
         ]);
 
       allow delete: if false;
+    }
+
+    // ==========================================
+    // Collection: /communityMessages/{messageId} (Public Non-PII Global Chat)
+    // ==========================================
+    match /communityMessages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId);
+      allow list: if isSignedIn();
+
+      allow create: if isVerifiedUser()
+        && isValidId(messageId)
+        && isValidCommunityMessage(incoming(), messageId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(messageId)
+        && (existing().senderUid == request.auth.uid || isAdmin());
+    }
+
+    // ==========================================
+    // Collection: /communityPresence/{userId} (Active Chat Members Presence)
+    // ==========================================
+    match /communityPresence/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidCommunityPresence(incoming(), userId)
+        && incoming().lastSeenAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidCommunityPresence(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().lastSeenAt == request.time;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId);
     }
   }
 }

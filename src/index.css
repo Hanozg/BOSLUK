@@ -21,7 +21,189 @@
   --warning: #b45309;
   --danger: #b91c1c;
   --card-shadow: 0 18px 36px -22px rgba(45, 24, 18, 0.22);
+  --site-backdrop-opacity: 0;
+  --site-scrim: none;
+  --cat-img-filter: none;
+  --cat-overlay: linear-gradient(to top, rgba(35, 22, 16, 0.34), transparent 55%, rgba(35, 22, 16, 0.08));
+  --cat-ring: rgba(62, 39, 35, 0.12);
+  --cat-scanlines: none;
+  --chat-btn-bg: linear-gradient(135deg, #6d4c41 0%, #8d6e63 100%);
+  --chat-btn-color: #ffffff;
+  --chat-btn-border: rgba(255, 255, 255, 0.18);
+  --chat-btn-shadow: 0 12px 28px -8px rgba(78, 52, 46, 0.48);
+  --chat-panel-bg: #ffffff;
+  --chat-header-bg: #f2ece3;
   color-scheme: light;
+}
+
+[data-theme="Cyberpunk"] {
+  --bg-canvas: #090614;
+  --bg-surface: rgba(20, 12, 38, 0.88);
+  --bg-subtle: rgba(34, 19, 62, 0.88);
+  --bg-input: rgba(13, 8, 28, 0.92);
+  --border-hairline: rgba(0, 240, 255, 0.22);
+  --border-strong: rgba(255, 42, 133, 0.58);
+  --text-primary: #f5f3ff;
+  --text-secondary: #d4e8f7;
+  --text-muted: #93b7cc;
+  --accent: #00f0ff;
+  --accent-hover: #67e8f9;
+  --accent-soft: rgba(0, 240, 255, 0.14);
+  --accent-contrast: #060918;
+  --secondary-accent: #ff2a85;
+  --success: #00f5a0;
+  --warning: #facc15;
+  --danger: #ff3b6b;
+  --card-shadow: 0 0 0 1px rgba(0, 240, 255, 0.16), 0 20px 44px -18px rgba(255, 42, 133, 0.35);
+  --site-backdrop-opacity: 0.42;
+  --site-scrim: radial-gradient(circle at 18% 12%, rgba(0, 240, 255, 0.14), transparent 44%), radial-gradient(circle at 86% 78%, rgba(255, 42, 133, 0.18), transparent 48%), linear-gradient(180deg, rgba(9, 6, 20, 0.62) 0%, rgba(9, 6, 20, 0.82) 100%);
+  --cat-img-filter: contrast(1.18) saturate(1.42) hue-rotate(-14deg) brightness(0.96);
+  --cat-overlay: linear-gradient(135deg, rgba(0, 240, 255, 0.22) 0%, transparent 45%, rgba(255, 42, 133, 0.36) 100%);
+  --cat-ring: rgba(0, 240, 255, 0.38);
+  --cat-scanlines: repeating-linear-gradient(to bottom, transparent 0px, transparent 3px, rgba(0, 240, 255, 0.06) 4px);
+  --chat-btn-bg: linear-gradient(135deg, #ff2a85 0%, #7c3aed 52%, #00f0ff 100%);
+  --chat-btn-color: #ffffff;
+  --chat-btn-border: rgba(0, 240, 255, 0.6);
+  --chat-btn-shadow: 0 0 24px -4px rgba(0, 240, 255, 0.55), 0 10px 26px -8px rgba(255, 42, 133, 0.55);
+  --chat-panel-bg: rgba(14, 9, 30, 0.94);
+  --chat-header-bg: linear-gradient(90deg, rgba(255, 42, 133, 0.22), rgba(0, 240, 255, 0.16));
+  color-scheme: dark;
+}
+
+[data-theme="Anime Sakura"] {
+  --bg-canvas: #fff4f8;
+  --bg-surface: rgba(255, 255, 255, 0.88);
+  --bg-subtle: rgba(253, 231, 240, 0.88);
+  --bg-input: #ffffff;
+  --border-hairline: rgba(219, 39, 119, 0.16);
+  --border-strong: rgba(219, 39, 119, 0.42);
+  --text-primary: #331325;
+  --text-secondary: #5c2a44;
+  --text-muted: #8c4f6f;
+  --accent: #db2777;
+  --accent-hover: #be185d;
+  --accent-soft: rgba(236, 72, 153, 0.12);
+  --accent-contrast: #ffffff;
+  --secondary-accent: #f472b6;
+  --success: #0d9488;
+  --warning: #d97706;
+  --danger: #e11d48;
+  --card-shadow: 0 18px 36px -20px rgba(219, 39, 119, 0.24);
+  --site-backdrop-opacity: 0.46;
+  --site-scrim: linear-gradient(180deg, rgba(255, 244, 248, 0.58) 0%, rgba(255, 238, 245, 0.72) 100%);
+  --cat-img-filter: saturate(1.2) brightness(1.06) contrast(0.97) sepia(0.08) hue-rotate(-10deg);
+  --cat-overlay: linear-gradient(160deg, rgba(251, 207, 232, 0.24) 0%, transparent 50%, rgba(219, 39, 119, 0.22) 100%);
+  --cat-ring: rgba(244, 114, 182, 0.35);
+  --cat-scanlines: none;
+  --chat-btn-bg: linear-gradient(135deg, #db2777 0%, #f472b6 100%);
+  --chat-btn-color: #ffffff;
+  --chat-btn-border: rgba(255, 255, 255, 0.65);
+  --chat-btn-shadow: 0 12px 28px -8px rgba(219, 39, 119, 0.48);
+  --chat-panel-bg: rgba(255, 250, 252, 0.96);
+  --chat-header-bg: linear-gradient(90deg, rgba(251, 207, 232, 0.55), rgba(255, 241, 242, 0.9));
+  color-scheme: light;
+}
+
+[data-theme="Savaş & Çelik"] {
+  --bg-canvas: #10120f;
+  --bg-surface: rgba(26, 29, 24, 0.9);
+  --bg-subtle: rgba(38, 42, 34, 0.92);
+  --bg-input: rgba(18, 20, 16, 0.94);
+  --border-hairline: rgba(217, 119, 6, 0.2);
+  --border-strong: rgba(217, 119, 6, 0.52);
+  --text-primary: #f1ede4;
+  --text-secondary: #cdc6b6;
+  --text-muted: #989282;
+  --accent: #d97706;
+  --accent-hover: #f59e0b;
+  --accent-soft: rgba(217, 119, 6, 0.16);
+  --accent-contrast: #120d06;
+  --secondary-accent: #b91c1c;
+  --success: #65a30d;
+  --warning: #f59e0b;
+  --danger: #dc2626;
+  --card-shadow: 0 20px 40px -18px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(217, 119, 6, 0.12);
+  --site-backdrop-opacity: 0.45;
+  --site-scrim: radial-gradient(circle at 74% 28%, rgba(217, 119, 6, 0.12), transparent 46%), linear-gradient(180deg, rgba(16, 18, 15, 0.56) 0%, rgba(16, 18, 15, 0.82) 100%);
+  --cat-img-filter: grayscale(0.52) contrast(1.2) brightness(0.86) sepia(0.22);
+  --cat-overlay: linear-gradient(to top, rgba(16, 18, 15, 0.58) 0%, rgba(65, 58, 40, 0.14) 55%, rgba(185, 28, 28, 0.14) 100%);
+  --cat-ring: rgba(217, 119, 6, 0.34);
+  --cat-scanlines: repeating-linear-gradient(45deg, transparent 0px, transparent 6px, rgba(255, 255, 255, 0.025) 7px);
+  --chat-btn-bg: linear-gradient(135deg, #7f1d1d 0%, #b45309 100%);
+  --chat-btn-color: #fef3c7;
+  --chat-btn-border: rgba(217, 119, 6, 0.65);
+  --chat-btn-shadow: 0 12px 26px -6px rgba(0, 0, 0, 0.72), 0 0 16px -4px rgba(217, 119, 6, 0.4);
+  --chat-panel-bg: rgba(22, 24, 20, 0.96);
+  --chat-header-bg: linear-gradient(90deg, rgba(127, 29, 29, 0.35), rgba(38, 42, 34, 0.9));
+  color-scheme: dark;
+}
+
+[data-theme="Cozy Lo-Fi"] {
+  --bg-canvas: #1c1814;
+  --bg-surface: rgba(38, 33, 28, 0.89);
+  --bg-subtle: rgba(50, 44, 37, 0.9);
+  --bg-input: rgba(29, 25, 21, 0.92);
+  --border-hairline: rgba(212, 163, 115, 0.18);
+  --border-strong: rgba(132, 169, 140, 0.48);
+  --text-primary: #f6efe6;
+  --text-secondary: #d7c9b8;
+  --text-muted: #a69684;
+  --accent: #d4a373;
+  --accent-hover: #e2b88d;
+  --accent-soft: rgba(212, 163, 115, 0.16);
+  --accent-contrast: #1e1610;
+  --secondary-accent: #84a98c;
+  --success: #84a98c;
+  --warning: #e9c46a;
+  --danger: #e07a5f;
+  --card-shadow: 0 22px 44px -22px rgba(10, 7, 4, 0.72);
+  --site-backdrop-opacity: 0.42;
+  --site-scrim: linear-gradient(180deg, rgba(28, 24, 20, 0.62) 0%, rgba(28, 24, 20, 0.78) 100%);
+  --cat-img-filter: sepia(0.18) saturate(1.06) brightness(0.95) contrast(0.96);
+  --cat-overlay: linear-gradient(to top, rgba(36, 26, 18, 0.44) 0%, rgba(212, 163, 115, 0.08) 55%, rgba(132, 169, 140, 0.12) 100%);
+  --cat-ring: rgba(212, 163, 115, 0.28);
+  --cat-scanlines: none;
+  --chat-btn-bg: linear-gradient(135deg, #6b8e78 0%, #c68f59 100%);
+  --chat-btn-color: #fffdf8;
+  --chat-btn-border: rgba(233, 196, 106, 0.45);
+  --chat-btn-shadow: 0 12px 26px -8px rgba(12, 9, 6, 0.65);
+  --chat-panel-bg: rgba(34, 29, 25, 0.95);
+  --chat-header-bg: linear-gradient(90deg, rgba(132, 169, 140, 0.22), rgba(212, 163, 115, 0.18));
+  color-scheme: dark;
+}
+
+[data-theme="Aşk & Romantik"] {
+  --bg-canvas: #1a0b12;
+  --bg-surface: rgba(41, 17, 29, 0.89);
+  --bg-subtle: rgba(59, 24, 41, 0.9);
+  --bg-input: rgba(30, 12, 21, 0.92);
+  --border-hairline: rgba(251, 113, 133, 0.22);
+  --border-strong: rgba(245, 194, 139, 0.5);
+  --text-primary: #fff1f2;
+  --text-secondary: #f3cdd5;
+  --text-muted: #c28e9b;
+  --accent: #fb7185;
+  --accent-hover: #fda4af;
+  --accent-soft: rgba(251, 113, 133, 0.16);
+  --accent-contrast: #240611;
+  --secondary-accent: #f5c28b;
+  --success: #4ade80;
+  --warning: #f5c28b;
+  --danger: #f43f5e;
+  --card-shadow: 0 22px 46px -20px rgba(190, 18, 60, 0.42);
+  --site-backdrop-opacity: 0.48;
+  --site-scrim: radial-gradient(circle at 50% 20%, rgba(251, 113, 133, 0.14), transparent 52%), linear-gradient(180deg, rgba(26, 11, 18, 0.56) 0%, rgba(26, 11, 18, 0.78) 100%);
+  --cat-img-filter: saturate(1.16) sepia(0.16) hue-rotate(-14deg) brightness(0.95);
+  --cat-overlay: linear-gradient(155deg, rgba(245, 194, 139, 0.18) 0%, transparent 46%, rgba(190, 18, 60, 0.36) 100%);
+  --cat-ring: rgba(251, 113, 133, 0.36);
+  --cat-scanlines: none;
+  --chat-btn-bg: linear-gradient(135deg, #be123c 0%, #fb7185 68%, #f5c28b 100%);
+  --chat-btn-color: #fff5f7;
+  --chat-btn-border: rgba(245, 194, 139, 0.55);
+  --chat-btn-shadow: 0 12px 30px -6px rgba(225, 29, 72, 0.52);
+  --chat-panel-bg: rgba(34, 14, 24, 0.95);
+  --chat-header-bg: linear-gradient(90deg, rgba(190, 18, 60, 0.28), rgba(245, 194, 139, 0.14));
+  color-scheme: dark;
 }
 
 [data-theme="Gece Moru"] {
@@ -43,6 +225,18 @@
   --warning: #fbbf24;
   --danger: #f87171;
   --card-shadow: 0 20px 44px -22px rgba(0, 0, 0, 0.65);
+  --site-backdrop-opacity: 0;
+  --site-scrim: radial-gradient(circle at 80% 10%, rgba(192, 132, 252, 0.12), transparent 45%), radial-gradient(circle at 15% 85%, rgba(232, 121, 249, 0.08), transparent 45%);
+  --cat-img-filter: saturate(1.08) brightness(0.92) hue-rotate(8deg);
+  --cat-overlay: linear-gradient(to top, rgba(19, 20, 31, 0.46) 0%, transparent 55%, rgba(192, 132, 252, 0.16) 100%);
+  --cat-ring: rgba(192, 132, 252, 0.25);
+  --cat-scanlines: none;
+  --chat-btn-bg: linear-gradient(135deg, #7e22ce 0%, #c084fc 100%);
+  --chat-btn-color: #ffffff;
+  --chat-btn-border: rgba(216, 180, 254, 0.4);
+  --chat-btn-shadow: 0 12px 26px -8px rgba(147, 51, 234, 0.5);
+  --chat-panel-bg: #1c1e2e;
+  --chat-header-bg: #25283d;
   color-scheme: dark;
 }
 
@@ -65,6 +259,18 @@
   --warning: #fbbf24;
   --danger: #fb7185;
   --card-shadow: 0 20px 44px -22px rgba(2, 6, 23, 0.72);
+  --site-backdrop-opacity: 0;
+  --site-scrim: radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.1), transparent 45%), radial-gradient(circle at 85% 80%, rgba(129, 140, 248, 0.08), transparent 45%);
+  --cat-img-filter: saturate(1.06) brightness(0.92) contrast(1.06);
+  --cat-overlay: linear-gradient(to top, rgba(11, 17, 32, 0.48) 0%, transparent 55%, rgba(56, 189, 248, 0.18) 100%);
+  --cat-ring: rgba(56, 189, 248, 0.25);
+  --cat-scanlines: none;
+  --chat-btn-bg: linear-gradient(135deg, #0284c7 0%, #6366f1 100%);
+  --chat-btn-color: #ffffff;
+  --chat-btn-border: rgba(125, 211, 252, 0.42);
+  --chat-btn-shadow: 0 12px 26px -8px rgba(14, 165, 233, 0.5);
+  --chat-panel-bg: #141e33;
+  --chat-header-bg: #1d2b45;
   color-scheme: dark;
 }
 

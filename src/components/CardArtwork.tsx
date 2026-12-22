@@ -7,6 +7,7 @@ import {
   Film,
   Grid3X3,
   Scissors,
+  Sparkles,
   Star,
   Tv,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ const CATEGORY_GRADIENTS: Record<CategoryName, [string, string, string]> = {
   Spor: ['#0C2D22', '#065F46', '#34D399'],
   Sudoku: ['#1B1F4A', '#3730A3', '#818CF8'],
   Örgü: ['#3F161E', '#9F1239', '#FB7185'],
+  'Anime & Manga': ['#2D1B3D', '#6B2B5C', '#E879A9'],
 };
 
 export function CategoryIcon({
@@ -53,6 +55,8 @@ export function CategoryIcon({
       return <Grid3X3 className={className} />;
     case 'Örgü':
       return <Scissors className={className} />;
+    case 'Anime & Manga':
+      return <Sparkles className={className} />;
   }
 }
 
@@ -149,7 +153,8 @@ export const CardArtwork: React.FC<CardArtworkProps> = ({
     card.posterFit === 'poster' ||
     card.category === 'Kitap' ||
     card.category === 'Film' ||
-    card.category === 'Dizi';
+    card.category === 'Dizi' ||
+    card.category === 'Anime & Manga';
 
   const effectiveRating = card.rating ?? liveBookRating;
   const effectiveScale = card.rating !== undefined ? card.ratingScale || 10 : liveBookRating !== undefined ? 5 : undefined;

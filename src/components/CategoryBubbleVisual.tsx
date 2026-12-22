@@ -22,11 +22,12 @@ export function CategoryBubbleVisual({ category, accentTint }: CategoryBubbleVis
       {imageUrl && !imgFailed ? (
         <img
           src={imageUrl}
-          alt={`${category} cozy lo-fi illüstrasyon kapağı`}
+          alt={`${category} temalı kapak illüstrasyonu`}
           referrerPolicy="no-referrer"
           loading="lazy"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
+          style={{ filter: 'var(--cat-img-filter, none)' }}
+          className="w-full h-full object-cover transition-all duration-500 ease-out group-hover:scale-[1.045]"
         />
       ) : (
         <div
@@ -37,14 +38,21 @@ export function CategoryBubbleVisual({ category, accentTint }: CategoryBubbleVis
         </div>
       )}
 
-      {/* Subtle warm matte vignette for cohesive Steam cozy lo-fi framing */}
+      {/* Theme-driven atmosphere overlay & subtle texture/scanlines */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10"
+        className="pointer-events-none absolute inset-0 transition-all duration-500"
+        style={{ background: 'var(--cat-overlay)' }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-black/10"
+        className="pointer-events-none absolute inset-0"
+        style={{ backgroundImage: 'var(--cat-scanlines)' }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{ boxShadow: 'inset 0 0 0 1px var(--cat-ring)' }}
       />
     </div>
   );

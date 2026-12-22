@@ -13,6 +13,7 @@ import {
   Star,
 } from 'lucide-react';
 import { getCachedBookRating } from '../services/apiServices';
+import { useTurkishCard } from '../services/turkishTranslator';
 import type { ActivityCard, SavedCardRecord } from '../types/bosluk';
 import { CardArtwork } from './CardArtwork';
 import { MiniGameChallenge } from './MiniGameChallenge';
@@ -48,6 +49,7 @@ export const FlipCard: React.FC<FlipCardProps> = ({
   const [timerRunning, setTimerRunning] = useState(false);
   const [miniGameOpen, setMiniGameOpen] = useState(false);
 
+  const { localizedCard, translating } = useTurkishCard(card, true);
   const hasMiniGame = card.category === 'Satranç' || card.category === 'Sudoku';
 
   // Reset interactive back-face utilities whenever the displayed card changes
@@ -153,8 +155,13 @@ export const FlipCard: React.FC<FlipCardProps> = ({
                   className="text-sm sm:text-[15px] leading-relaxed line-clamp-3"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  {card.summary}
+                  {localizedCard.summary}
                 </p>
+                {translating && (
+                  <p className="text-[10px] mt-1 font-medium" style={{ color: 'var(--text-muted)' }}>
+                    Türkçeye çevriliyor...
+                  </p>
+                )}
               </div>
             </div>
 
@@ -222,8 +229,13 @@ export const FlipCard: React.FC<FlipCardProps> = ({
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto bosluk-scroll py-4 space-y-5 pr-1">
               <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                {card.backSummary}
+                {localizedCard.backSummary}
               </p>
+              {translating && (
+                <p className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                  Açıklama ve adımlar Türkçeleştiriliyor...
+                </p>
+              )}
 
               {/* Built-in Activity Timer (Spor / Kitap / Sudoku / Yemek / Satranç / Örgü) */}
               {card.timerSeconds && card.timerSeconds > 0 && (
@@ -298,18 +310,18 @@ export const FlipCard: React.FC<FlipCardProps> = ({
               )}
 
               {/* Checkable Ingredients / Materials List */}
-              {card.ingredients && card.ingredients.length > 0 && (
+              {localizedCard.ingredients && localizedCard.ingredients.length > 0 && (
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <h4 className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
                       Malzemeler
                     </h4>
                     <span className="font-mono-num text-xs" style={{ color: 'var(--text-muted)' }}>
-                      {checkedCount}/{card.ingredients.length} hazır
+                      {checkedCount}/{localizedCard.ingredients.length} hazır
                     </span>
                   </div>
                   <ul className="space-y-1.5">
-                    {card.ingredients.map((item, idx) => {
+                    {localizedCard.ingredients.map((item, idx) => {
                       const checked = Boolean(checkedIngredients[idx]);
                       return (
                         <li key={`${card.id}-ing-${idx}`}>
@@ -348,13 +360,13 @@ export const FlipCard: React.FC<FlipCardProps> = ({
               )}
 
               {/* Numbered Steps */}
-              {card.steps && card.steps.length > 0 && (
+              {localizedCard.steps && localizedCard.steps.length > 0 && (
                 <div>
                   <h4 className="text-xs font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>
                     Adım Adım Rehber
                   </h4>
                   <ol className="space-y-2">
-                    {card.steps.map((step, idx) => (
+                    {localizedCard.steps.map((step, idx) => (
                       <li
                         key={`${card.id}-step-${idx}`}
                         className="flex items-start gap-2.5 text-sm leading-relaxed"
@@ -451,7 +463,7 @@ export const FlipCard: React.FC<FlipCardProps> = ({
         <button
           type="button"
           disabled={busyAction}
-          onClick={() => onToggleFavorite(card)}
+          onClick={() => onToggleFavorite(localizedCard)}
           className="min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 border cursor-pointer whitespace-nowrap transition-colors disabled:opacity-60"
           style={{
             backgroundColor: isFavorite ? 'var(--accent-soft)' : 'var(--bg-surface)',
@@ -482,7 +494,7 @@ export const FlipCard: React.FC<FlipCardProps> = ({
         <button
           type="button"
           disabled={isCompleted || busyAction}
-          onClick={() => onCompleteCard(card)}
+          onClick={() => onCompleteCard(localizedCard)}
           className="min-h-[44px] flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-opacity disabled:cursor-default"
           style={{
             backgroundColor: isCompleted ? 'var(--bg-subtle)' : 'var(--accent)',
@@ -497,7 +509,7 @@ export const FlipCard: React.FC<FlipCardProps> = ({
 
       {miniGameOpen && hasMiniGame && (
         <MiniGameChallenge
-          card={card}
+          card={localizedCard}
           isCompleted={isCompleted}
           onSuccessComplete={onCompleteCard}
           onClose={() => setMiniGameOpen(false)}

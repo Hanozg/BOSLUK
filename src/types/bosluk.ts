@@ -1,4 +1,12 @@
-export type ThemeName = 'Gece Moru' | 'Orijinal Krem' | 'Siber Mavi';
+export type ThemeName =
+  | 'Orijinal Krem'
+  | 'Cyberpunk'
+  | 'Anime Sakura'
+  | 'Savaş & Çelik'
+  | 'Cozy Lo-Fi'
+  | 'Aşk & Romantik'
+  | 'Gece Moru'
+  | 'Siber Mavi';
 
 export type CategoryName =
   | 'Kitap'
@@ -8,7 +16,8 @@ export type CategoryName =
   | 'Yemek'
   | 'Spor'
   | 'Sudoku'
-  | 'Örgü';
+  | 'Örgü'
+  | 'Anime & Manga';
 
 export type DurationFilter =
   | 'Fark Etmez'
@@ -33,7 +42,7 @@ export interface ActivityCard {
   timerSeconds?: number;
   metaNote?: string;
   webSourceLabel?: string;
-  source?: 'openlibrary' | 'themealdb' | 'tvmaze' | 'itunes' | 'wikipedia' | 'curated';
+  source?: 'openlibrary' | 'themealdb' | 'tvmaze' | 'itunes' | 'wikipedia' | 'anilist' | 'jikan' | 'curated';
   rating?: number;
   ratingScale?: 5 | 10;
   ratingSource?: string;
@@ -100,6 +109,9 @@ export interface ThemeMeta {
   subtitle: string;
   isDark: boolean;
   swatches: [string, string, string, string];
+  backdropImage?: string;
+  vibeLabel: string;
+  chatPreviewGradient: string;
 }
 
 export const ADMIN_EMAIL = 'oguzhanozgur09@gmail.com';
@@ -145,26 +157,122 @@ export const BLUEPRINT_LIMITS = {
   POSTER_MAX: 500,
   SENDER_NAME_MAX: 60,
   CONTACT_MESSAGE_MAX: 500,
+  CHAT_MESSAGE_MAX: 280,
+  CHAT_TOPIC_MAX: 24,
 } as const;
+
+export type CommunityTopic =
+  | 'Genel'
+  | 'Kitap'
+  | 'Film'
+  | 'Dizi'
+  | 'Anime & Manga'
+  | 'Yemek'
+  | 'Satranç'
+  | 'Spor'
+  | 'Sudoku'
+  | 'Örgü';
+
+export const COMMUNITY_TOPICS: CommunityTopic[] = [
+  'Genel',
+  'Kitap',
+  'Film',
+  'Dizi',
+  'Anime & Manga',
+  'Yemek',
+  'Satranç',
+  'Spor',
+  'Sudoku',
+  'Örgü',
+];
+
+export interface CommunityMessageRecord {
+  messageId: string;
+  senderUid: string;
+  senderName: string;
+  senderLevel: number;
+  topic: CommunityTopic;
+  text: string;
+  createdAtMs: number;
+}
+
+export interface CommunityPresenceRecord {
+  uid: string;
+  username: string;
+  level: number;
+  isOnline: boolean;
+  lastSeenAtMs: number;
+}
 
 export const THEME_OPTIONS: ThemeMeta[] = [
   {
     name: 'Orijinal Krem',
-    subtitle: 'Kağıt dokusunda sıcak ve aydınlık editoryal okuma (Varsayılan)',
+    subtitle: 'Kağıt dokusunda sıcak ve aydınlık editoryal okuma (Açılış varsayılanı)',
     isDark: false,
     swatches: ['#FAF7F2', '#FFFFFF', '#6D4C41', '#8D6E63'],
+    vibeLabel: 'Varsayılan · Sıcak',
+    chatPreviewGradient: 'linear-gradient(135deg, #6d4c41 0%, #8d6e63 100%)',
+  },
+  {
+    name: 'Cyberpunk',
+    subtitle: 'Yağmurlu neon şehir ışıkları, camgöbeği & macenta parıltısı',
+    isDark: true,
+    swatches: ['#090614', '#160d2b', '#00f0ff', '#ff2a85'],
+    backdropImage: '/src/assets/images/theme_bg_cyberpunk_1797926271801.jpg',
+    vibeLabel: 'Neon · Fütüristik',
+    chatPreviewGradient: 'linear-gradient(135deg, #ff2a85 0%, #00f0ff 100%)',
+  },
+  {
+    name: 'Anime Sakura',
+    subtitle: 'Kiraz çiçeği yaprakları, yumuşak gün batımı ve pastel gökyüzü',
+    isDark: false,
+    swatches: ['#FFF3F7', '#FFFFFF', '#DB2777', '#F472B6'],
+    backdropImage: '/src/assets/images/theme_bg_anime_sakura_1797926271929.jpg',
+    vibeLabel: 'Anime · Pastel',
+    chatPreviewGradient: 'linear-gradient(135deg, #ec4899 0%, #f9a8d4 100%)',
+  },
+  {
+    name: 'Savaş & Çelik',
+    subtitle: 'Ciddi taktiksel komuta havası, mat çelik ve sıcak kor vurgusu',
+    isDark: true,
+    swatches: ['#10120f', '#1c1f19', '#d97706', '#b91c1c'],
+    backdropImage: '/src/assets/images/theme_bg_savas_celik_1797926272223.jpg',
+    vibeLabel: 'Taktiksel · Ciddi',
+    chatPreviewGradient: 'linear-gradient(135deg, #991b1b 0%, #d97706 100%)',
+  },
+  {
+    name: 'Cozy Lo-Fi',
+    subtitle: 'Yağmurlu akşam penceresi, sıcak kahve ışığı ve yumuşak adaçayı',
+    isDark: true,
+    swatches: ['#1c1814', '#26211c', '#d4a373', '#84a98c'],
+    backdropImage: '/src/assets/images/theme_bg_cozy_lofi_1797926272365.jpg',
+    vibeLabel: 'Soft · Huzurlu',
+    chatPreviewGradient: 'linear-gradient(135deg, #84a98c 0%, #d4a373 100%)',
+  },
+  {
+    name: 'Aşk & Romantik',
+    subtitle: 'Kadife bordo derinliği, şampanya ışıkları ve gül yaprakları',
+    isDark: true,
+    swatches: ['#1a0b12', '#28111c', '#fb7185', '#f5c28b'],
+    backdropImage: '/src/assets/images/theme_bg_ask_romantik_1797926273846.jpg',
+    vibeLabel: 'Romantik · Kadife',
+    chatPreviewGradient: 'linear-gradient(135deg, #be123c 0%, #fb7185 100%)',
   },
   {
     name: 'Gece Moru',
     subtitle: 'Loş ortamlar için derin gece ve lavanta vurgusu',
     isDark: true,
     swatches: ['#13141F', '#1C1E2E', '#C084FC', '#E879F9'],
+    vibeLabel: 'Gece · Dingin',
+    chatPreviewGradient: 'linear-gradient(135deg, #9333ea 0%, #e879f9 100%)',
   },
   {
     name: 'Siber Mavi',
     subtitle: 'Yüksek kontrastlı gece arduvazı ve buz mavisi',
     isDark: true,
     swatches: ['#0B1120', '#141E33', '#38BDF8', '#818CF8'],
+    vibeLabel: 'Temiz · Koyu',
+    chatPreviewGradient: 'linear-gradient(135deg, #0284c7 0%, #818cf8 100%)',
   },
 ];
 
@@ -185,6 +293,7 @@ export const EMPTY_CATEGORY_COUNTS: CategoryCounts = {
   Spor: 0,
   Sudoku: 0,
   Örgü: 0,
+  'Anime & Manga': 0,
 };
 
 export const BADGE_DEFINITIONS: BadgeDefinition[] = [
@@ -230,12 +339,12 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
   },
   {
     id: 'tum_dunyalar',
-    name: 'Sekizde Sekiz',
+    name: 'Dokuzda Dokuz',
     description: 'BOŞLUK’taki tüm kategorilere adım atan gerçek kaşif.',
-    conditionText: '8 kategorinin tamamında en az 1’er aktivite kartı tamamla.',
+    conditionText: '9 kategorinin tamamında en az 1’er aktivite kartı tamamla.',
     tip: 'Profil veya Rozetler ekranından eksik kalan kategorine tek tıkla geçebilirsin.',
     tier: 'Ustalık',
-    target: 8,
+    target: 9,
     metric: 'distinct_categories',
   },
   {
@@ -335,6 +444,17 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
     target: 2,
     metric: 'Örgü',
     targetCategory: 'Örgü',
+  },
+  {
+    id: 'anime_ustasi',
+    name: 'Otaku Kâşifi',
+    description: 'Anime, manga ve manhwa dünyalarında derin bir yolculuğa çıktın.',
+    conditionText: 'Anime & Manga kategorisinden toplam 3 seri veya cilt kartını tamamla.',
+    tip: 'AniList canlı kapaklı Shounen, Seinen, Manga ve Manhwa destelerine göz at.',
+    tier: 'Kategori',
+    target: 3,
+    metric: 'Anime & Manga',
+    targetCategory: 'Anime & Manga',
   },
   {
     id: 'seviye_ustasi',
