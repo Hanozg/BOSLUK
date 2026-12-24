@@ -1,4 +1,4 @@
-import { getTodayIso } from './userStore';
+import { getTodayIso } from '../utils/date';
 
 const REMINDER_PREFS_KEY = 'bosluk_daily_reminders_v1';
 const WORDLE_STORAGE_KEY = 'bosluk_wordle_state_v1';

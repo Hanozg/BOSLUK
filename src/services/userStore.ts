@@ -15,21 +15,18 @@ import type { User } from 'firebase/auth';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import {
   ADMIN_EMAIL,
-  BADGE_DEFINITIONS,
   BLUEPRINT_LIMITS,
   EMPTY_CATEGORY_COUNTS,
   THEME_OPTIONS,
-  getBadgeProgress,
   sanitizeId,
   type ActivityCard,
-  type BadgeDefinition,
-  type CategoryName,
   type ContactMessageRecord,
   type SavedCardRecord,
   type ThemeName,
   type UserProfileData,
   type WordleLeaderboardEntry,
 } from '../types/bosluk';
+import { getTodayIso } from '../utils/date';
 
 const GUEST_PROFILE_KEY = 'bosluk_guest_profile_v2';
 const GUEST_CARDS_KEY = 'bosluk_guest_saved_cards_v2';
@@ -81,14 +78,6 @@ export function saveSavedTheme(theme: ThemeName): void {
   } catch {
     // Ignore storage errors
   }
-}
-
-export function getTodayIso(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 export function createDefaultProfile(
@@ -165,78 +154,6 @@ export function saveGuestSavedCards(cards: Record<string, SavedCardRecord>): voi
   }
 }
 
-// ==========================================
-// GAMIFICATION & LEVEL CALCULATION
-// ==========================================
-
-export interface ProgressOutcome {
-  nextProfile: UserProfileData;
-  leveledUp: boolean;
-  xpEarned: number;
-  newlyUnlockedBadges: BadgeDefinition[];
-}
-
-export function applyCardCompletionProgress(
-  profile: UserProfileData,
-  category: CategoryName,
-  xpEarned = 25,
-  savedCards?: Record<string, SavedCardRecord>
-): ProgressOutcome {
-  const prevUnlockedIds = new Set(
-    BADGE_DEFINITIONS.filter((b) => getBadgeProgress(b, profile, savedCards).unlocked).map(
-      (b) => b.id
-    )
-  );
-
-  let nextXp = profile.xp + xpEarned;
-  let nextLevel = profile.level;
-  let nextMaxXp = profile.maxXp;
-  let leveledUp = false;
-
-  while (nextXp >= nextMaxXp && nextLevel < 999) {
-    nextXp -= nextMaxXp;
-    nextLevel += 1;
-    nextMaxXp = Math.min(1000000, Math.round(nextMaxXp * 1.5));
-    leveledUp = true;
-  }
-
-  const today = getTodayIso();
-  let streakDays = profile.streakDays || 1;
-  if (profile.lastActiveDate && profile.lastActiveDate !== today) {
-    const last = new Date(profile.lastActiveDate);
-    const now = new Date(today);
-    const diffDays = Math.round((now.getTime() - last.getTime()) / (1000 * 60 * 60 * 24));
-    streakDays = diffDays === 1 ? streakDays + 1 : 1;
-  }
-
-  const nextCategoryCounts = {
-    ...EMPTY_CATEGORY_COUNTS,
-    ...profile.categoryCounts,
-    [category]: Math.min(10000, (profile.categoryCounts[category] || 0) + 1),
-  };
-
-  const nextProfile: UserProfileData = {
-    ...profile,
-    xp: Math.min(1000000, nextXp),
-    maxXp: nextMaxXp,
-    level: nextLevel,
-    completedCount: Math.min(100000, profile.completedCount + 1),
-    categoryCounts: nextCategoryCounts,
-    streakDays: Math.min(10000, streakDays),
-    lastActiveDate: today,
-  };
-
-  const newlyUnlockedBadges = BADGE_DEFINITIONS.filter(
-    (b) => !prevUnlockedIds.has(b.id) && getBadgeProgress(b, nextProfile, savedCards).unlocked
-  );
-
-  return {
-    nextProfile,
-    leveledUp,
-    xpEarned,
-    newlyUnlockedBadges,
-  };
-}
 
 // ==========================================
 // FIRESTORE CRUD (SCHEMA-SYNCHRONIZED)

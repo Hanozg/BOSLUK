@@ -1,6 +1,6 @@
 import { CATEGORIES, STATIC_CATALOG } from '../data/staticCatalog';
 import type { ActivityCard, CategoryName } from '../types/bosluk';
-import { getTodayIso } from './userStore';
+import { getTodayIso } from '../utils/date';
 
 const DAILY_LIBRARY_KEY = 'bosluk_daily_library_v1';
 const DAILY_SYNC_META_KEY = 'bosluk_daily_sync_meta_v1';
