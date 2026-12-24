@@ -22,7 +22,8 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
-import { auth, googleProvider } from './firebase';
+import { auth, db, googleProvider } from './firebase';
+import { completeFirestoreCard } from './services/cardCompletion';
 import { CATEGORIES } from './data/staticCatalog';
 import { fetchDeckCards, fetchRawDeckForSync, pickSurpriseCard } from './services/apiServices';
 import {
@@ -50,13 +51,11 @@ import {
   loadGuestProfile,
   loadGuestSavedCards,
   loadSavedTheme,
-  markFirestoreCardCompleted,
   saveCustomThemePref,
   saveGuestProfile,
   saveGuestSavedCards,
   saveSavedTheme,
   toggleFirestoreFavorite,
-  updateFirestoreGamification,
   updateFirestoreProfileDetails,
   updateFirestoreTheme,
 } from './services/userStore';
@@ -127,6 +126,8 @@ export default function App() {
   );
   const siteConfigRef = useRef<SiteConfigData>({ ...DEFAULT_SITE_CONFIG });
   const profileHydratedRef = useRef(false);
+  const cardActionRef = useRef(false);
+  const authGenerationRef = useRef(0);
 
   const [profile, setProfile] = useState<UserProfileData>(() => loadGuestProfile());
   const [savedCards, setSavedCards] = useState<Record<string, SavedCardRecord>>(() =>
@@ -479,6 +480,7 @@ export default function App() {
   // Firebase Auth Readiness Gate + Firestore Hydration
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
+      const generation = ++authGenerationRef.current;
       setAuthUser(user);
       setAuthReady(true);
 
@@ -497,6 +499,8 @@ export default function App() {
               guestCustom
             );
             const loadedCards = await loadFirestoreSavedCards(user.uid);
+            if (generation !== authGenerationRef.current ||
+                auth.currentUser?.uid !== user.uid) return;
             const userHasCustom = Boolean(loadedProfile.hasCustomTheme);
             const resolvedTheme: ThemeName =
               userHasCustom && isValidThemeName(loadedProfile.theme)
@@ -606,6 +610,12 @@ export default function App() {
   };
 
   const handleToggleFavorite = async (card: ActivityCard) => {
+    if (cardActionRef.current) return;
+    if (!authReady || auth.currentUser?.uid !== authUser?.uid) return;
+    if (authUser && !profileHydratedRef.current) return;
+
+    const generation = authGenerationRef.current;
+    cardActionRef.current = true;
     setBusyAction(true);
     try {
       const existing = savedCards[card.id];
@@ -620,6 +630,8 @@ export default function App() {
 
       if (authUser) {
         const result = await toggleFirestoreFavorite(authUser.uid, card, existing);
+        if (generation !== authGenerationRef.current ||
+            auth.currentUser?.uid !== authUser.uid) return;
         nextMap = { ...savedCards };
         if (!result) {
           delete nextMap[card.id];
@@ -670,24 +682,55 @@ export default function App() {
         showToast(addedFav ? 'Favorilere eklendi.' : 'Favorilerden çıkarıldı.');
       }
     } finally {
+      cardActionRef.current = false;
       setBusyAction(false);
     }
   };
 
   const handleCompleteCard = async (card: ActivityCard) => {
     const existing = savedCards[card.id];
-    if (existing?.isCompleted) return;
+    if (existing?.isCompleted || cardActionRef.current) return;
+    if (!authReady || auth.currentUser?.uid !== authUser?.uid) return;
+    if (authUser && !profileHydratedRef.current) return;
 
+    const generation = authGenerationRef.current;
+    cardActionRef.current = true;
     setBusyAction(true);
+
     try {
-      const outcome = applyCardCompletionProgress(profile, card.category, 25, savedCards);
-      setProfile(outcome.nextProfile);
+      let outcome: ReturnType<typeof applyCardCompletionProgress>;
 
       if (authUser) {
-        const record = await markFirestoreCardCompleted(authUser.uid, card, existing);
-        await updateFirestoreGamification(authUser.uid, outcome.nextProfile);
-        setSavedCards((prev) => ({ ...prev, [card.id]: record }));
+        const result = await completeFirestoreCard(
+          db, authUser.uid, card, savedCards
+        );
+
+        if (generation !== authGenerationRef.current ||
+            auth.currentUser?.uid !== authUser.uid) return;
+
+        const next = result.profile;
+
+        setProfile((prev) => ({
+          ...prev,
+          xp: next.xp,
+          maxXp: next.maxXp,
+          level: next.level,
+          completedCount: next.completedCount,
+          categoryCounts: next.categoryCounts,
+          streakDays: next.streakDays,
+          lastActiveDate: next.lastActiveDate,
+        }));
+
+        setSavedCards((prev) => ({
+          ...prev,
+          [card.id]: result.record,
+        }));
+
+        if (!result.outcome) return;
+        outcome = result.outcome;
       } else {
+        outcome = applyCardCompletionProgress(profile, card.category, 25, savedCards);
+        setProfile(outcome.nextProfile);
         const nowIso = new Date().toISOString();
         const record: SavedCardRecord = existing
           ? { ...existing, isCompleted: true, completedAt: nowIso }
@@ -720,7 +763,13 @@ export default function App() {
       } else {
         showToast(`+${outcome.xpEarned} XP kazandın · ${card.title} tamamlandı.`);
       }
+    } catch {
+      if (generation === authGenerationRef.current &&
+          auth.currentUser?.uid === authUser?.uid) {
+        showToast('Kart tamamlanamadı. Lütfen tekrar dene.');
+      }
     } finally {
+      cardActionRef.current = false;
       setBusyAction(false);
     }
   };

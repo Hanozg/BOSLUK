@@ -18,6 +18,9 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 
+import { completeFirestoreCard } from './src/services/cardCompletion';
+import type { ActivityCard } from './src/types/bosluk';
+
 let env: RulesTestEnvironment;
 
 function createProfile(uid: string) {
@@ -539,4 +542,356 @@ test('Existing user can update profile details without losing progress', async (
   assert.equal(snapshot.data()?.level, 2);
   assert.equal(snapshot.data()?.completedCount, 5);
   assert.equal(snapshot.data()?.categoryCounts.Kitap, 5);
+});
+
+function createActivityCard(
+  id: string,
+  category: ActivityCard['category'] = 'Kitap'
+): ActivityCard {
+  return {
+    id,
+    category,
+    subCategory: 'Genel',
+    title: 'Test Activity',
+    duration: '30-45 Dakika' as ActivityCard['duration'],
+    summary: 'Test summary',
+    backSummary: 'Test details',
+  };
+}
+
+test('Completing a new card atomically awards XP', async () => {
+  const uid = 'atomic-new-card';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  const card = createActivityCard('card-1');
+  const result = await completeFirestoreCard(doc(db, 'users', uid).firestore, uid, card);
+
+  assert.equal(result.outcome?.xpEarned, 25);
+  assert.equal(result.record.isCompleted, true);
+  assert.equal(result.profile.xp, 25);
+
+  const profile = await getDoc(doc(db, 'users', uid));
+  const savedCard = await getDoc(
+    doc(db, 'users', uid, 'savedCards', card.id)
+  );
+
+  assert.equal(profile.data()?.xp, 25);
+  assert.equal(profile.data()?.completedCount, 1);
+  assert.equal(profile.data()?.categoryCounts.Kitap, 1);
+  assert.equal(savedCard.data()?.isCompleted, true);
+  assert.equal(savedCard.data()?.isFavorite, false);
+});
+
+test('Completing a favorite card preserves its favorite status', async () => {
+  const uid = 'atomic-favorite-card';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  const card = createActivityCard('favorite-card');
+  const ref = doc(db, 'users', uid, 'savedCards', card.id);
+
+  await setDoc(ref, {
+    ownerId: uid,
+    cardId: card.id,
+    category: card.category,
+    subCategory: card.subCategory,
+    title: card.title,
+    duration: card.duration,
+    summary: card.summary,
+    backSummary: card.backSummary,
+    poster: '',
+    isFavorite: true,
+    isCompleted: false,
+    completedAt: '',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  const before = await getDoc(ref);
+  const result = await completeFirestoreCard(doc(db, 'users', uid).firestore, uid, card);
+  const after = await getDoc(ref);
+
+  assert.equal(result.record.isFavorite, true);
+  assert.equal(result.record.isCompleted, true);
+  assert.equal(after.data()?.isFavorite, true);
+  assert.equal(after.data()?.isCompleted, true);
+  assert.deepEqual(
+    after.data()?.createdAt,
+    before.data()?.createdAt
+  );
+  assert.equal(result.profile.xp, 25);
+});
+
+test('Completing the same card twice does not award duplicate XP', async () => {
+  const uid = 'atomic-duplicate-card';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  const card = createActivityCard('duplicate-card');
+
+  const first = await completeFirestoreCard(doc(db, 'users', uid).firestore, uid, card);
+
+  const profileRef = doc(db, 'users', uid);
+  const cardRef = doc(db, 'users', uid, 'savedCards', card.id);
+
+  const beforeProfile = await getDoc(profileRef);
+  const beforeCard = await getDoc(cardRef);
+
+  const second = await completeFirestoreCard(doc(db, 'users', uid).firestore, uid, card);
+
+  assert.equal(first.outcome?.xpEarned, 25);
+  assert.equal(second.outcome, null);
+  assert.equal(second.profile.xp, 25);
+  assert.equal(second.profile.completedCount, 1);
+  assert.equal(second.record.completedAt, first.record.completedAt);
+
+  const afterProfile = await getDoc(profileRef);
+  const afterCard = await getDoc(cardRef);
+
+  assert.deepEqual(afterProfile.data(), beforeProfile.data());
+  assert.deepEqual(afterCard.data(), beforeCard.data());
+});
+
+test('Concurrent completion of the same card awards XP only once', async () => {
+  const uid = 'atomic-concurrent-same';
+  await seedProfile(uid);
+
+  const firstDb = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  const secondDb = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  const card = createActivityCard('same-card');
+
+  const results = await Promise.all([
+    completeFirestoreCard(doc(firstDb, 'users', uid).firestore, uid, card),
+    completeFirestoreCard(doc(secondDb, 'users', uid).firestore, uid, card),
+  ]);
+
+  assert.equal(
+    results.filter((result) => result.outcome !== null).length,
+    1
+  );
+
+  const profile = await getDoc(doc(firstDb, 'users', uid));
+
+  assert.equal(profile.data()?.xp, 25);
+  assert.equal(profile.data()?.completedCount, 1);
+  assert.equal(profile.data()?.categoryCounts.Kitap, 1);
+});
+
+test('Concurrent completion of different cards preserves both rewards', async () => {
+  const uid = 'atomic-concurrent-different';
+  await seedProfile(uid);
+
+  const firstDb = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  const secondDb = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  const firstCard = createActivityCard('book-card', 'Kitap');
+  const secondCard = createActivityCard('music-card', 'Müzik');
+
+  const results = await Promise.all([
+    completeFirestoreCard(doc(firstDb, 'users', uid).firestore, uid, firstCard),
+    completeFirestoreCard(doc(secondDb, 'users', uid).firestore, uid, secondCard),
+  ]);
+
+  assert.equal(results[0].outcome?.xpEarned, 25);
+  assert.equal(results[1].outcome?.xpEarned, 25);
+
+  const profile = await getDoc(doc(firstDb, 'users', uid));
+
+  assert.equal(profile.data()?.xp, 50);
+  assert.equal(profile.data()?.completedCount, 2);
+  assert.equal(profile.data()?.categoryCounts.Kitap, 1);
+  assert.equal(profile.data()?.categoryCounts.Müzik, 1);
+
+  for (const card of [firstCard, secondCard]) {
+    const snapshot = await getDoc(
+      doc(firstDb, 'users', uid, 'savedCards', card.id)
+    );
+
+    assert.equal(snapshot.data()?.isCompleted, true);
+  }
+});
+
+test('Card completion uses the latest stored profile progress', async () => {
+  const uid = 'atomic-latest-profile';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  const ref = doc(db, 'users', uid);
+
+  await updateDoc(ref, {
+    xp: 90,
+    updatedAt: serverTimestamp(),
+  });
+
+  const result = await completeFirestoreCard(
+    doc(db, 'users', uid).firestore, uid, createActivityCard('level-up-card')
+  );
+
+  assert.equal(result.profile.xp, 15);
+  assert.equal(result.profile.level, 2);
+  assert.equal(result.profile.maxXp, 150);
+  assert.equal(result.outcome?.leveledUp, true);
+
+  const profile = await getDoc(ref);
+
+  assert.equal(profile.data()?.xp, 15);
+  assert.equal(profile.data()?.level, 2);
+  assert.equal(profile.data()?.maxXp, 150);
+});
+
+test('A rejected card write leaves profile progress unchanged', async () => {
+  const uid = 'atomic-invalid-card';
+  await seedProfile(uid);
+
+  const card = createActivityCard('invalid-card');
+
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(context.firestore(), 'users', uid, 'savedCards', card.id),
+      {
+        ownerId: uid,
+        cardId: card.id,
+        category: card.category,
+        subCategory: card.subCategory,
+        title: '',
+        duration: card.duration,
+        summary: card.summary,
+        backSummary: card.backSummary,
+        poster: '',
+        isFavorite: true,
+        isCompleted: false,
+        completedAt: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }
+    );
+  });
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  const profileRef = doc(db, 'users', uid);
+  const cardRef = doc(db, 'users', uid, 'savedCards', card.id);
+
+  const beforeProfile = await getDoc(profileRef);
+  const beforeCard = await getDoc(cardRef);
+
+  assert.equal(beforeProfile.data()?.xp, 0);
+  assert.equal(beforeCard.data()?.category, 'Kitap');
+  assert.equal(beforeCard.data()?.title, '');
+  assert.equal(beforeCard.data()?.isCompleted, false);
+
+  await assertFails(
+    completeFirestoreCard(profileRef.firestore, uid, card)
+  );
+
+  const afterProfile = await getDoc(profileRef);
+  const afterCard = await getDoc(cardRef);
+
+  assert.deepEqual(afterProfile.data(), beforeProfile.data());
+  assert.deepEqual(afterCard.data(), beforeCard.data());
+});
+
+test('A rejected profile write does not save the completed card', async () => {
+  const uid = 'atomic-invalid-profile';
+  await seedProfile(uid);
+
+  await env.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'users', uid), {
+      username: '',
+    });
+  });
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  const card = createActivityCard('rollback-card');
+  const profileRef = doc(db, 'users', uid);
+  const before = await getDoc(profileRef);
+
+  await assertFails(completeFirestoreCard(doc(db, 'users', uid).firestore, uid, card));
+
+  const after = await getDoc(profileRef);
+  const savedCard = await getDoc(
+    doc(db, 'users', uid, 'savedCards', card.id)
+  );
+
+  assert.deepEqual(after.data(), before.data());
+  assert.equal(savedCard.exists(), false);
+});
+
+test('Unverified users cannot complete cards or gain XP', async () => {
+  const uid = 'atomic-unverified';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: false,
+  }).firestore();
+
+  const card = createActivityCard('unverified-card');
+
+  await assertFails(completeFirestoreCard(doc(db, 'users', uid).firestore, uid, card));
+
+  const profile = await getDoc(doc(db, 'users', uid));
+  const savedCard = await getDoc(
+    doc(db, 'users', uid, 'savedCards', card.id)
+  );
+
+  assert.equal(profile.data()?.xp, 0);
+  assert.equal(profile.data()?.completedCount, 0);
+  assert.equal(savedCard.exists(), false);
+});
+
+test('Users cannot complete cards for another user', async () => {
+  const uid = 'atomic-other-owner';
+  await seedProfile(uid);
+
+  const attackerDb = env.authenticatedContext('atomic-other-user', {
+    email_verified: true,
+  }).firestore();
+
+  const card = createActivityCard('other-user-card');
+
+  await assertFails(
+    completeFirestoreCard(doc(attackerDb, 'users', uid).firestore, uid, card)
+  );
+
+  const ownerDb = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  const profile = await getDoc(doc(ownerDb, 'users', uid));
+  const savedCard = await getDoc(
+    doc(ownerDb, 'users', uid, 'savedCards', card.id)
+  );
+
+  assert.equal(profile.data()?.xp, 0);
+  assert.equal(profile.data()?.completedCount, 0);
+  assert.equal(savedCard.exists(), false);
 });
