@@ -363,3 +363,180 @@ test('User cannot delete their own profile', async () => {
   const snapshot = await assertSucceeds(getDoc(ref));
   assert.equal(snapshot.exists(), true);
 });
+
+test('User cannot create a profile with nonzero XP', async () => {
+  const uid = 'initial-xp-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(setDoc(doc(db, 'users', uid), {
+    ...createProfile(uid),
+    xp: 25,
+  }));
+});
+
+test('User cannot create a profile with modified max XP', async () => {
+  const uid = 'initial-max-xp-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(setDoc(doc(db, 'users', uid), {
+    ...createProfile(uid),
+    maxXp: 150,
+  }));
+});
+
+test('User cannot create a profile above level one', async () => {
+  const uid = 'initial-level-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(setDoc(doc(db, 'users', uid), {
+    ...createProfile(uid),
+    level: 2,
+  }));
+});
+
+test('User cannot create a profile with completed activities', async () => {
+  const uid = 'initial-completed-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(setDoc(doc(db, 'users', uid), {
+    ...createProfile(uid),
+    completedCount: 1,
+  }));
+});
+
+test('User cannot create a profile with nonzero category counts', async () => {
+  const uid = 'initial-category-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+  const profile = createProfile(uid);
+
+  await assertFails(setDoc(doc(db, 'users', uid), {
+    ...profile,
+    categoryCounts: {
+      ...profile.categoryCounts,
+      Kitap: 1,
+    },
+  }));
+});
+
+test('User cannot create a profile with missing category counts', async () => {
+  const uid = 'initial-missing-category-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(setDoc(doc(db, 'users', uid), {
+    ...createProfile(uid),
+    categoryCounts: {},
+  }));
+});
+
+test('User cannot create a profile with an inflated streak', async () => {
+  const uid = 'initial-streak-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(setDoc(doc(db, 'users', uid), {
+    ...createProfile(uid),
+    streakDays: 10,
+  }));
+});
+
+test('User can create a profile with a custom theme', async () => {
+  const uid = 'initial-custom-theme-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+  const ref = doc(db, 'users', uid);
+
+  await assertSucceeds(setDoc(ref, {
+    ...createProfile(uid),
+    theme: 'Siber Mavi',
+    hasCustomTheme: true,
+  }));
+
+  const snapshot = await assertSucceeds(getDoc(ref));
+
+  assert.equal(snapshot.data()?.theme, 'Siber Mavi');
+  assert.equal(snapshot.data()?.hasCustomTheme, true);
+  assert.equal(snapshot.data()?.xp, 0);
+  assert.equal(snapshot.data()?.level, 1);
+});
+
+test('User can update progress after profile creation', async () => {
+  const uid = 'normal-progress-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+  const ref = doc(db, 'users', uid);
+  const profile = createProfile(uid);
+
+  await assertSucceeds(setDoc(ref, profile));
+
+  await assertSucceeds(updateDoc(ref, {
+    xp: 25,
+    completedCount: 1,
+    categoryCounts: {
+      ...profile.categoryCounts,
+      Kitap: 1,
+    },
+    updatedAt: serverTimestamp(),
+  }));
+
+  const snapshot = await assertSucceeds(getDoc(ref));
+
+  assert.equal(snapshot.data()?.xp, 25);
+  assert.equal(snapshot.data()?.level, 1);
+  assert.equal(snapshot.data()?.completedCount, 1);
+  assert.equal(snapshot.data()?.categoryCounts.Kitap, 1);
+});
+
+test('Existing user can update profile details without losing progress', async () => {
+  const uid = 'existing-progress-user';
+  const profile = createProfile(uid);
+
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users', uid), {
+      ...profile,
+      xp: 25,
+      maxXp: 150,
+      level: 2,
+      completedCount: 5,
+      categoryCounts: {
+        ...profile.categoryCounts,
+        Kitap: 5,
+      },
+    });
+  });
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+  const ref = doc(db, 'users', uid);
+
+  await assertSucceeds(updateDoc(ref, {
+    username: 'Updated User',
+    location: 'İzmir, Türkiye',
+    updatedAt: serverTimestamp(),
+  }));
+
+  const snapshot = await assertSucceeds(getDoc(ref));
+
+  assert.equal(snapshot.data()?.username, 'Updated User');
+  assert.equal(snapshot.data()?.location, 'İzmir, Türkiye');
+  assert.equal(snapshot.data()?.xp, 25);
+  assert.equal(snapshot.data()?.maxXp, 150);
+  assert.equal(snapshot.data()?.level, 2);
+  assert.equal(snapshot.data()?.completedCount, 5);
+  assert.equal(snapshot.data()?.categoryCounts.Kitap, 5);
+});
