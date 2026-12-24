@@ -90,6 +90,26 @@ service cloud.firestore {
     // ==========================================
     // Validation Blueprint: UserProfile
     // ==========================================
+    function hasInitialProgress(data) {
+      return data.xp == 0
+        && data.maxXp == 100
+        && data.level == 1
+        && data.completedCount == 0
+        && data.streakDays == 1
+        && data.categoryCounts == {
+          'Kitap': 0,
+          'Film': 0,
+          'Dizi': 0,
+          'Satranç': 0,
+          'Yemek': 0,
+          'Spor': 0,
+          'Sudoku': 0,
+          'Örgü': 0,
+          'Anime & Manga': 0,
+          'Müzik': 0
+        };
+    }
+
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll([
           'uid', 'username', 'email', 'location', 'theme',
@@ -570,6 +590,7 @@ service cloud.firestore {
         && isValidId(userId)
         && isOwner(userId)
         && isValidUserProfile(incoming(), userId)
+        && hasInitialProgress(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
