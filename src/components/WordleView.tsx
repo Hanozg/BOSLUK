@@ -27,11 +27,11 @@ import {
 } from '../data/turkishWords';
 import {
   deriveFriendCode,
-  getTodayIso,
   loadGlobalWordleLeaderboard,
   syncWordleLeaderboardEntry,
 } from '../services/userStore';
 import type { UserProfileData, WordleLeaderboardEntry } from '../types/bosluk';
+import { getTodayIso } from '../utils/date';
 
 const WORDLE_STORAGE_KEY = 'bosluk_wordle_state_v1';
 const WORDLE_FRIENDS_KEY = 'bosluk_wordle_friends_v1';

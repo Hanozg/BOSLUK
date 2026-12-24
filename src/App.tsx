@@ -43,9 +43,7 @@ import {
   type DailyReminderPrefs,
 } from './services/dailyNotifications';
 import {
-  applyCardCompletionProgress,
   ensureFirestoreUserProfile,
-  getTodayIso,
   hasCustomThemePref,
   isValidThemeName,
   loadFirestoreSavedCards,
@@ -96,6 +94,8 @@ import {
   type ThemeName,
   type UserProfileData,
 } from './types/bosluk';
+import { getTodayIso } from './utils/date';
+import { applyCardCompletionProgress } from './utils/progress';
 import { AboutView } from './components/AboutView';
 import { BadgeUnlockModal } from './components/BadgeUnlockModal';
 import { BadgesView } from './components/BadgesView';
