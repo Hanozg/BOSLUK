@@ -8,13 +8,57 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
+  serverTimestamp,
   setDoc,
+  Timestamp,
+  updateDoc,
 } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
+
+function createProfile(uid: string) {
+  return {
+    uid,
+    username: 'Test User',
+    email: `${uid}@example.com`,
+    location: 'İstanbul, Türkiye',
+    theme: 'Orijinal Krem',
+    hasCustomTheme: false,
+    xp: 0,
+    maxXp: 100,
+    level: 1,
+    completedCount: 0,
+    categoryCounts: {
+      Kitap: 0,
+      Film: 0,
+      Dizi: 0,
+      Satranç: 0,
+      Yemek: 0,
+      Spor: 0,
+      Sudoku: 0,
+      Örgü: 0,
+      'Anime & Manga': 0,
+      Müzik: 0,
+    },
+    streakDays: 1,
+    lastActiveDate: '2026-12-24',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+async function seedProfile(uid: string) {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(context.firestore(), 'users', uid),
+      createProfile(uid),
+    );
+  });
+}
 
 before(async () => {
   assert.equal(
@@ -72,4 +116,250 @@ test('User cannot list all profiles', async () => {
   const db = env.authenticatedContext('alice').firestore();
 
   await assertFails(getDocs(collection(db, 'users')));
+});
+
+test('Verified user can create their own profile', async () => {
+  const uid = 'verified-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+  const ref = doc(db, 'users', uid);
+
+  await assertSucceeds(setDoc(ref, createProfile(uid)));
+
+  const snapshot = await assertSucceeds(getDoc(ref));
+
+  assert.equal(snapshot.exists(), true);
+  assert.equal(snapshot.data()?.uid, uid);
+  assert.equal(snapshot.data()?.xp, 0);
+  assert.equal(snapshot.data()?.level, 1);
+});
+
+test('Unverified user cannot create a profile', async () => {
+  const uid = 'unverified-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: false,
+  }).firestore();
+
+  await assertFails(
+    setDoc(doc(db, 'users', uid), createProfile(uid)),
+  );
+});
+
+test('User cannot create another user profile', async () => {
+  const db = env.authenticatedContext('profile-owner', {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(
+    setDoc(doc(db, 'users', 'another-user'), createProfile('another-user')),
+  );
+});
+
+test('User cannot create a profile with a mismatched UID', async () => {
+  const uid = 'identity-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(
+    setDoc(doc(db, 'users', uid), {
+      ...createProfile(uid),
+      uid: 'different-user',
+    }),
+  );
+});
+
+test('User cannot create a profile with unauthorized fields', async () => {
+  const uid = 'extra-field-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(
+    setDoc(doc(db, 'users', uid), {
+      ...createProfile(uid),
+      isAdmin: true,
+    }),
+  );
+});
+
+test('Verified user can update their profile details', async () => {
+  const uid = 'profile-details-user';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+  const ref = doc(db, 'users', uid);
+
+  await assertSucceeds(updateDoc(ref, {
+    username: 'Updated User',
+    location: 'İzmir, Türkiye',
+    updatedAt: serverTimestamp(),
+  }));
+
+  const snapshot = await assertSucceeds(getDoc(ref));
+
+  assert.equal(snapshot.data()?.username, 'Updated User');
+  assert.equal(snapshot.data()?.location, 'İzmir, Türkiye');
+  assert.equal(snapshot.data()?.uid, uid);
+});
+
+test('Verified user can update their theme', async () => {
+  const uid = 'profile-theme-user';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+  const ref = doc(db, 'users', uid);
+
+  await assertSucceeds(updateDoc(ref, {
+    theme: 'Siber Mavi',
+    hasCustomTheme: true,
+    updatedAt: serverTimestamp(),
+  }));
+
+  const snapshot = await assertSucceeds(getDoc(ref));
+
+  assert.equal(snapshot.data()?.theme, 'Siber Mavi');
+  assert.equal(snapshot.data()?.hasCustomTheme, true);
+});
+
+test('Unverified user cannot update their profile', async () => {
+  const uid = 'unverified-update-user';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: false,
+  }).firestore();
+
+  await assertFails(updateDoc(doc(db, 'users', uid), {
+    theme: 'Siber Mavi',
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('User cannot update another user profile', async () => {
+  const uid = 'cross-update-owner';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext('cross-update-user', {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(updateDoc(doc(db, 'users', uid), {
+    username: 'Updated User',
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('User cannot update their profile with an invalid theme', async () => {
+  const uid = 'invalid-theme-user';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(updateDoc(doc(db, 'users', uid), {
+    theme: 'Invalid Theme',
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('User cannot update their profile with an oversized username', async () => {
+  const uid = 'oversized-username-user';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(updateDoc(doc(db, 'users', uid), {
+    username: 'A'.repeat(41),
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('User cannot change their profile UID', async () => {
+  const uid = 'immutable-uid-user';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(updateDoc(doc(db, 'users', uid), {
+    uid: 'different-user',
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('User cannot change their profile creation timestamp', async () => {
+  const uid = 'immutable-created-at-user';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(updateDoc(doc(db, 'users', uid), {
+    createdAt: Timestamp.fromMillis(0),
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('User cannot supply a forged profile update timestamp', async () => {
+  const uid = 'forged-updated-at-user';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(updateDoc(doc(db, 'users', uid), {
+    username: 'Updated User',
+    updatedAt: Timestamp.fromMillis(0),
+  }));
+});
+
+test('User cannot create a profile with a forged creation timestamp', async () => {
+  const uid = 'forged-creation-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(setDoc(doc(db, 'users', uid), {
+    ...createProfile(uid),
+    createdAt: Timestamp.fromMillis(0),
+  }));
+});
+
+test('User cannot create a profile with a forged update timestamp', async () => {
+  const uid = 'forged-update-user';
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(setDoc(doc(db, 'users', uid), {
+    ...createProfile(uid),
+    updatedAt: Timestamp.fromMillis(0),
+  }));
+});
+
+test('User cannot delete their own profile', async () => {
+  const uid = 'profile-delete-user';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+  const ref = doc(db, 'users', uid);
+
+  await assertFails(deleteDoc(ref));
+
+  const snapshot = await assertSucceeds(getDoc(ref));
+  assert.equal(snapshot.exists(), true);
 });
