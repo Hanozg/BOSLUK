@@ -27,6 +27,7 @@ import {
   type WordleLeaderboardEntry,
 } from '../types/bosluk';
 import { getTodayIso } from '../utils/date';
+import { buildSanitizedCardPayload } from '../utils/savedCard';
 
 const GUEST_PROFILE_KEY = 'bosluk_guest_profile_v2';
 const GUEST_CARDS_KEY = 'bosluk_guest_saved_cards_v2';
@@ -296,53 +297,6 @@ export async function updateFirestoreProfileDetails(
   }
 }
 
-export async function updateFirestoreGamification(
-  uid: string,
-  profile: UserProfileData
-): Promise<void> {
-  const safeUid = sanitizeId(uid);
-  const path = `users/${safeUid}`;
-  try {
-    await updateDoc(doc(db, 'users', safeUid), {
-      xp: profile.xp,
-      maxXp: profile.maxXp,
-      level: profile.level,
-      completedCount: profile.completedCount,
-      categoryCounts: profile.categoryCounts,
-      streakDays: profile.streakDays,
-      lastActiveDate: profile.lastActiveDate,
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
-}
-
-function buildSanitizedCardPayload(
-  uid: string,
-  card: ActivityCard,
-  isFavorite: boolean,
-  isCompleted: boolean,
-  completedAt: string
-) {
-  const safeUid = sanitizeId(uid);
-  const safeCardId = sanitizeId(card.id);
-  return {
-    ownerId: safeUid,
-    cardId: safeCardId,
-    category: card.category,
-    subCategory: card.subCategory.trim().slice(0, BLUEPRINT_LIMITS.SUBCATEGORY_MAX) || 'Genel',
-    title: card.title.trim().slice(0, BLUEPRINT_LIMITS.TITLE_MAX) || 'Aktivite Kartı',
-    duration: card.duration.trim().slice(0, BLUEPRINT_LIMITS.DURATION_MAX) || '30-45 Dakika',
-    summary: card.summary.trim().slice(0, BLUEPRINT_LIMITS.SUMMARY_MAX),
-    backSummary: card.backSummary.trim().slice(0, BLUEPRINT_LIMITS.BACK_SUMMARY_MAX),
-    poster: (card.poster || '').trim().slice(0, BLUEPRINT_LIMITS.POSTER_MAX),
-    isFavorite,
-    isCompleted,
-    completedAt: completedAt.slice(0, 40),
-  };
-}
-
 export async function toggleFirestoreFavorite(
   uid: string,
   card: ActivityCard,
@@ -377,48 +331,6 @@ export async function toggleFirestoreFavorite(
     return {
       ...existingRecord,
       isFavorite: nextFav,
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
-  }
-}
-
-export async function markFirestoreCardCompleted(
-  uid: string,
-  card: ActivityCard,
-  existingRecord?: SavedCardRecord
-): Promise<SavedCardRecord> {
-  const safeUid = sanitizeId(uid);
-  const safeCardId = sanitizeId(card.id);
-  const path = `users/${safeUid}/savedCards/${safeCardId}`;
-  const ref = doc(db, 'users', safeUid, 'savedCards', safeCardId);
-  const nowIso = new Date().toISOString();
-
-  try {
-    if (!existingRecord) {
-      const base = buildSanitizedCardPayload(safeUid, card, false, true, nowIso);
-      await setDoc(ref, {
-        ...base,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      return base;
-    }
-
-    if (existingRecord.isCompleted) {
-      return existingRecord;
-    }
-
-    await updateDoc(ref, {
-      isCompleted: true,
-      completedAt: nowIso,
-      updatedAt: serverTimestamp(),
-    });
-
-    return {
-      ...existingRecord,
-      isCompleted: true,
-      completedAt: nowIso,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
