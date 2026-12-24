@@ -13,6 +13,7 @@ import {
   getDoc,
   getDocs,
   serverTimestamp,
+  writeBatch,
   setDoc,
   Timestamp,
   updateDoc,
@@ -486,15 +487,13 @@ test('User can update progress after profile creation', async () => {
 
   await assertSucceeds(setDoc(ref, profile));
 
-  await assertSucceeds(updateDoc(ref, {
-    xp: 25,
-    completedCount: 1,
-    categoryCounts: {
-      ...profile.categoryCounts,
-      Kitap: 1,
-    },
-    updatedAt: serverTimestamp(),
-  }));
+  await assertSucceeds(
+    completeFirestoreCard(
+      ref.firestore,
+      uid,
+      createActivityCard('normal-progress-card')
+    )
+  );
 
   const snapshot = await assertSucceeds(getDoc(ref));
 
@@ -742,9 +741,11 @@ test('Card completion uses the latest stored profile progress', async () => {
 
   const ref = doc(db, 'users', uid);
 
-  await updateDoc(ref, {
-    xp: 90,
-    updatedAt: serverTimestamp(),
+  await env.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'users', uid), {
+      xp: 90,
+      updatedAt: serverTimestamp(),
+    });
   });
 
   const result = await completeFirestoreCard(
@@ -895,3 +896,462 @@ test('Users cannot complete cards for another user', async () => {
   assert.equal(profile.data()?.completedCount, 0);
   assert.equal(savedCard.exists(), false);
 });
+
+test('User cannot directly modify XP', async () => {
+  const uid = 'security-direct-xp';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  const ref = doc(db, 'users', uid);
+
+  await assertFails(updateDoc(ref, {
+    xp: 500,
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('User cannot directly modify level', async () => {
+  const uid = 'security-direct-level';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(updateDoc(doc(db, 'users', uid), {
+    level: 10,
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('User cannot directly modify max XP', async () => {
+  const uid = 'security-direct-max-xp';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(updateDoc(doc(db, 'users', uid), {
+    maxXp: 500,
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('User cannot directly modify completed count', async () => {
+  const uid = 'security-direct-completed';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(updateDoc(doc(db, 'users', uid), {
+    completedCount: 50,
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('User cannot directly modify category counts', async () => {
+  const uid = 'security-direct-category';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(updateDoc(doc(db, 'users', uid), {
+    'categoryCounts.Kitap': 50,
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+test('User cannot directly modify streak', async () => {
+  const uid = 'security-direct-streak';
+  await seedProfile(uid);
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(updateDoc(doc(db, 'users', uid), {
+    streakDays: 100,
+    updatedAt: serverTimestamp(),
+  }));
+});
+
+
+const invalidCompletionProgress = [
+  {
+    name: 'inflated XP',
+    changes: { xp: 500 },
+  },
+  {
+    name: 'an inflated level',
+    changes: { level: 10 },
+  },
+  {
+    name: 'a modified XP threshold',
+    changes: { maxXp: 500 },
+  },
+  {
+    name: 'an inflated completed count',
+    changes: { completedCount: 50 },
+  },
+  {
+    name: 'inflated category counts',
+    changes: { 'categoryCounts.Kitap': 50 },
+  },
+  {
+    name: 'an inflated streak',
+    changes: { streakDays: 100 },
+  },
+];
+
+for (const [index, scenario] of invalidCompletionProgress.entries()) {
+  test(`Card completion cannot award ${scenario.name}`, async () => {
+    const uid = `security-completion-${index}`;
+    const cardId = 'security-card';
+
+    await seedProfile(uid);
+
+    const db = env.authenticatedContext(uid, {
+      email_verified: true,
+    }).firestore();
+
+    const profileRef = doc(db, 'users', uid);
+    const cardRef = doc(db, 'users', uid, 'savedCards', cardId);
+
+    const before = await assertSucceeds(getDoc(profileRef));
+
+    const batch = writeBatch(profileRef.firestore);
+
+    batch.set(cardRef, {
+      ownerId: uid,
+      cardId,
+      category: 'Kitap',
+      subCategory: 'Genel',
+      title: 'Test Activity',
+      duration: '30-45 Dakika',
+      summary: 'Test summary',
+      backSummary: 'Test details',
+      poster: '',
+      isFavorite: false,
+      isCompleted: true,
+      completedAt: new Date().toISOString(),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.update(profileRef, {
+      xp: 25,
+      completedCount: 1,
+      'categoryCounts.Kitap': 1,
+      lastCompletedCardId: cardId,
+      updatedAt: serverTimestamp(),
+      ...scenario.changes,
+    });
+
+    await assertFails(batch.commit());
+
+    const after = await assertSucceeds(getDoc(profileRef));
+    const savedCard = await assertSucceeds(getDoc(cardRef));
+
+    assert.deepEqual(after.data(), before.data());
+    assert.equal(savedCard.exists(), false);
+  });
+}
+
+
+const completionLinkScenarios = [
+  {
+    name: 'Valid card and profile completion batch succeeds',
+    mode: 'valid',
+  },
+  {
+    name: 'Card cannot be completed without profile progress',
+    mode: 'card-only',
+  },
+  {
+    name: 'Profile cannot gain XP without a completed card',
+    mode: 'profile-only',
+  },
+  {
+    name: 'Completed card cannot award XP again',
+    mode: 'replay',
+  },
+  {
+    name: 'Two cards cannot be completed with one reward',
+    mode: 'two-cards',
+  },
+];
+
+for (const [index, scenario] of completionLinkScenarios.entries()) {
+  test(scenario.name, async () => {
+    const uid = `security-link-${index}`;
+    const card = createActivityCard('linked-card');
+    const secondCard = createActivityCard('second-card');
+
+    await seedProfile(uid);
+
+    const db = env.authenticatedContext(uid, {
+      email_verified: true,
+    }).firestore();
+
+    const profileRef = doc(db, 'users', uid);
+    const cardRef = doc(db, 'users', uid, 'savedCards', card.id);
+    const secondCardRef = doc(
+      db, 'users', uid, 'savedCards', secondCard.id
+    );
+
+    if (scenario.mode === 'replay') {
+      await assertSucceeds(
+        completeFirestoreCard(profileRef.firestore, uid, card)
+      );
+
+      await assertSucceeds(
+        completeFirestoreCard(profileRef.firestore, uid, secondCard)
+      );
+    }
+
+    const beforeProfile = await getDoc(profileRef);
+    const beforeCard = await getDoc(cardRef);
+    const beforeSecondCard = await getDoc(secondCardRef);
+
+    const payload = {
+      ownerId: uid,
+      cardId: card.id,
+      category: card.category,
+      subCategory: card.subCategory,
+      title: card.title,
+      duration: card.duration,
+      summary: card.summary,
+      backSummary: card.backSummary,
+      poster: '',
+      isFavorite: false,
+      isCompleted: true,
+      completedAt: new Date().toISOString(),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    const batch = writeBatch(profileRef.firestore);
+
+    if (scenario.mode !== 'profile-only' && scenario.mode !== 'replay') {
+      batch.set(cardRef, payload);
+    }
+
+    if (scenario.mode === 'replay') {
+      batch.update(cardRef, {
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    if (scenario.mode === 'two-cards') {
+      batch.set(secondCardRef, {
+        ...payload,
+        cardId: secondCard.id,
+      });
+    }
+
+    if (scenario.mode !== 'card-only') {
+      const profile = beforeProfile.data()!;
+
+      batch.update(profileRef, {
+        xp: profile.xp + 25,
+        completedCount: profile.completedCount + 1,
+        'categoryCounts.Kitap': profile.categoryCounts.Kitap + 1,
+        lastCompletedCardId: card.id,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    if (scenario.mode === 'valid') {
+      await assertSucceeds(batch.commit());
+
+      const profile = await getDoc(profileRef);
+      const savedCard = await getDoc(cardRef);
+
+      assert.equal(profile.data()?.xp, 25);
+      assert.equal(profile.data()?.completedCount, 1);
+      assert.equal(profile.data()?.categoryCounts.Kitap, 1);
+      assert.equal(profile.data()?.lastCompletedCardId, card.id);
+      assert.equal(savedCard.data()?.isCompleted, true);
+
+      return;
+    }
+
+    await assertFails(batch.commit());
+
+    const afterProfile = await getDoc(profileRef);
+    const afterCard = await getDoc(cardRef);
+    const afterSecondCard = await getDoc(secondCardRef);
+
+    assert.deepEqual(afterProfile.data(), beforeProfile.data());
+    assert.deepEqual(afterCard.data(), beforeCard.data());
+    assert.deepEqual(afterSecondCard.data(), beforeSecondCard.data());
+  });
+}
+
+test('User cannot create a profile with a completed card ID', async () => {
+  const uid = 'security-initial-card-id';
+
+  const db = env.authenticatedContext(uid, {
+    email_verified: true,
+  }).firestore();
+
+  const ref = doc(db, 'users', uid);
+
+  await assertFails(setDoc(ref, {
+    ...createProfile(uid),
+    lastCompletedCardId: 'fake-card',
+  }));
+
+  const profile = await getDoc(ref);
+
+  assert.equal(profile.exists(), false);
+});
+
+
+const progressBoundaryScenarios = [
+  {
+    name: 'Exact XP threshold increases the level',
+    initial: {
+      xp: 75,
+    },
+    expected: {
+      xp: 0,
+      level: 2,
+      maxXp: 150,
+    },
+  },
+  {
+    name: 'Level progression rounds the next XP threshold',
+    initial: {
+      xp: 200,
+      level: 3,
+      maxXp: 225,
+    },
+    expected: {
+      xp: 0,
+      level: 4,
+      maxXp: 338,
+    },
+  },
+  {
+    name: 'Level progression respects the maximum XP threshold',
+    initial: {
+      xp: 799990,
+      maxXp: 800000,
+    },
+    expected: {
+      xp: 15,
+      level: 2,
+      maxXp: 1000000,
+    },
+  },
+  {
+    name: 'Card completion respects maximum progress counters',
+    initial: {
+      xp: 999990,
+      maxXp: 1000000,
+      level: 999,
+      completedCount: 100000,
+      'categoryCounts.Kitap': 10000,
+      streakDays: 10000,
+    },
+    expected: {
+      xp: 1000000,
+      level: 999,
+      maxXp: 1000000,
+      completedCount: 100000,
+      streakDays: 10000,
+    },
+  },
+  {
+    name: 'Legacy profile with missing categories can complete a card',
+    initial: {
+      categoryCounts: {
+        Kitap: 2,
+      },
+      completedCount: 2,
+    },
+    expected: {
+      xp: 25,
+      completedCount: 3,
+      categoryCounts: {
+        ...createProfile('fixture').categoryCounts,
+        Kitap: 3,
+      },
+    },
+  },
+  {
+    name: 'Legacy profile without an activity date preserves its streak',
+    initial: {
+      lastActiveDate: '',
+      streakDays: 5,
+    },
+    expected: {
+      xp: 25,
+      streakDays: 5,
+    },
+  },
+];
+
+for (const [index, scenario] of progressBoundaryScenarios.entries()) {
+  test(scenario.name, async () => {
+    const uid = `progress-boundary-${index}`;
+    const card = createActivityCard('boundary-card');
+
+    await seedProfile(uid);
+
+    const now = new Date();
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+    ].join('-');
+
+    await env.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), 'users', uid), {
+        lastActiveDate: today,
+        ...scenario.initial,
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    const db = env.authenticatedContext(uid, {
+      email_verified: true,
+    }).firestore();
+
+    const profileRef = doc(db, 'users', uid);
+    const cardRef = doc(db, 'users', uid, 'savedCards', card.id);
+
+    const result = await assertSucceeds(
+      completeFirestoreCard(profileRef.firestore, uid, card)
+    );
+
+    assert.notEqual(result.outcome, null);
+
+    const profile = await getDoc(profileRef);
+    const savedCard = await getDoc(cardRef);
+    const data = profile.data();
+
+    assert.ok(data);
+
+    for (const [key, value] of Object.entries(scenario.expected)) {
+      assert.deepEqual(data[key], value, key);
+    }
+
+    assert.equal(data.lastCompletedCardId, card.id);
+    assert.equal(data.lastActiveDate, today);
+    assert.equal(savedCard.data()?.isCompleted, true);
+
+    if (index === 3) {
+      assert.equal(data.categoryCounts.Kitap, 10000);
+    }
+  });
+}

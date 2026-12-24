@@ -78,6 +78,12 @@
           "maxLength": 20,
           "description": "ISO date YYYY-MM-DD of the user's last recorded activity."
         },
+        "lastCompletedCardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Identifier of the most recently completed activity card."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

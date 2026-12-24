@@ -118,6 +118,7 @@ export interface UserProfileData {
   categoryCounts: CategoryCounts;
   streakDays: number;
   lastActiveDate: string;
+  lastCompletedCardId?: string;
 }
 
 export interface SavedCardRecord {

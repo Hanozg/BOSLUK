@@ -72,19 +72,23 @@ service cloud.firestore {
       return cat is string && cat.size() <= 32 && cat in ['Kitap', 'Film', 'Dizi', 'Satranç', 'Yemek', 'Spor', 'Sudoku', 'Örgü', 'Anime & Manga', 'Müzik'];
     }
 
+    function isValidCategoryCount(value) {
+      return value is number && value >= 0 && value <= 10000;
+    }
+
     function isValidCategoryCounts(counts) {
       return counts is map
         && counts.keys().hasOnly(['Kitap', 'Film', 'Dizi', 'Satranç', 'Yemek', 'Spor', 'Sudoku', 'Örgü', 'Anime & Manga', 'Müzik'])
-        && (!('Kitap' in counts) || (counts.Kitap is number && counts.Kitap >= 0 && counts.Kitap <= 10000))
-        && (!('Film' in counts) || (counts.Film is number && counts.Film >= 0 && counts.Film <= 10000))
-        && (!('Dizi' in counts) || (counts.Dizi is number && counts.Dizi >= 0 && counts.Dizi <= 10000))
-        && (!('Satranç' in counts) || (counts['Satranç'] is number && counts['Satranç'] >= 0 && counts['Satranç'] <= 10000))
-        && (!('Yemek' in counts) || (counts.Yemek is number && counts.Yemek >= 0 && counts.Yemek <= 10000))
-        && (!('Spor' in counts) || (counts.Spor is number && counts.Spor >= 0 && counts.Spor <= 10000))
-        && (!('Sudoku' in counts) || (counts.Sudoku is number && counts.Sudoku >= 0 && counts.Sudoku <= 10000))
-        && (!('Örgü' in counts) || (counts['Örgü'] is number && counts['Örgü'] >= 0 && counts['Örgü'] <= 10000))
-        && (!('Anime & Manga' in counts) || (counts['Anime & Manga'] is number && counts['Anime & Manga'] >= 0 && counts['Anime & Manga'] <= 10000))
-        && (!('Müzik' in counts) || (counts['Müzik'] is number && counts['Müzik'] >= 0 && counts['Müzik'] <= 10000));
+        && isValidCategoryCount(counts.get('Kitap', 0))
+        && isValidCategoryCount(counts.get('Film', 0))
+        && isValidCategoryCount(counts.get('Dizi', 0))
+        && isValidCategoryCount(counts.get('Satranç', 0))
+        && isValidCategoryCount(counts.get('Yemek', 0))
+        && isValidCategoryCount(counts.get('Spor', 0))
+        && isValidCategoryCount(counts.get('Sudoku', 0))
+        && isValidCategoryCount(counts.get('Örgü', 0))
+        && isValidCategoryCount(counts.get('Anime & Manga', 0))
+        && isValidCategoryCount(counts.get('Müzik', 0));
     }
 
     // ==========================================
@@ -110,6 +114,111 @@ service cloud.firestore {
         };
     }
 
+    function isValidXpProgress(before, after) {
+      let earnedXp = before.xp + 25;
+      let nextMaxXp = int(before.maxXp * 1.5 + 0.5);
+      let levelsUp = earnedXp >= before.maxXp && before.level < 999;
+
+      return (
+        levelsUp
+        && after.level == before.level + 1
+        && after.xp == earnedXp - before.maxXp
+        && after.maxXp == (nextMaxXp > 1000000 ? 1000000 : nextMaxXp)
+        && (after.level == 999 || after.xp < after.maxXp)
+      ) || (
+        !levelsUp
+        && after.level == before.level
+        && after.maxXp == before.maxXp
+        && after.xp == (earnedXp > 1000000 ? 1000000 : earnedXp)
+      );
+    }
+
+    function isValidCategoryProgress(before, after, category) {
+      let counts = before.categoryCounts;
+      let nextCounts = after.categoryCounts;
+      let normalized = {
+        'Kitap': counts.get('Kitap', 0),
+        'Film': counts.get('Film', 0),
+        'Dizi': counts.get('Dizi', 0),
+        'Satranç': counts.get('Satranç', 0),
+        'Yemek': counts.get('Yemek', 0),
+        'Spor': counts.get('Spor', 0),
+        'Sudoku': counts.get('Sudoku', 0),
+        'Örgü': counts.get('Örgü', 0),
+        'Anime & Manga': counts.get('Anime & Manga', 0),
+        'Müzik': counts.get('Müzik', 0)
+      };
+
+      return nextCounts.keys().hasAll(normalized.keys())
+        && nextCounts.diff(normalized).affectedKeys().hasOnly([category])
+        && nextCounts[category] == (normalized[category] + 1 > 10000 ? 10000 : normalized[category] + 1);
+    }
+
+    function isValidStreakProgress(before, after) {
+      let currentStreak = (before.streakDays == 0 ? 1 : before.streakDays);
+      let sameDay = after.lastActiveDate == before.lastActiveDate;
+      let hasPreviousDate = before.lastActiveDate != '';
+
+      return (
+        (!hasPreviousDate || sameDay)
+        && after.streakDays == currentStreak
+      ) || (
+        hasPreviousDate
+        && !sameDay
+        && (
+          after.streakDays == 1
+          || after.streakDays == (currentStreak + 1 > 10000 ? 10000 : currentStreak + 1)
+        )
+      );
+    }
+
+    function isValidCompletionProgress(userId, before, after) {
+      let cardId = after.lastCompletedCardId;
+      let cardPath = /databases/$(database)/documents/users/$(userId)/savedCards/$(cardId);
+      let card = existsAfter(cardPath) ? getAfter(cardPath).data : null;
+
+      return card != null
+        && (!exists(cardPath) || get(cardPath).data.isCompleted == false)
+        && card.isCompleted == true
+        && card.completedAt.size() > 0
+        && card.updatedAt == request.time
+        && isValidXpProgress(before, after)
+        && after.completedCount == (before.completedCount + 1 > 100000 ? 100000 : before.completedCount + 1)
+        && isValidCategoryProgress(before, after, card.category)
+        && isValidStreakProgress(before, after);
+    }
+
+    function hasMatchingProfileCompletion(userId, cardId) {
+      let profilePath = /databases/$(database)/documents/users/$(userId);
+      let before = get(profilePath).data;
+      let after = getAfter(profilePath).data;
+      return after.get('lastCompletedCardId', '') == cardId
+        && before.get('lastCompletedCardId', '') != cardId
+        && after.updatedAt == request.time;
+    }
+
+    function isValidProfileUpdate(userId, before, after) {
+      let changed = after.diff(before).affectedKeys();
+
+      return isValidUserProfile(after, userId)
+        && after.uid == before.uid
+        && after.createdAt == before.createdAt
+        && after.updatedAt == request.time
+        && (
+          changed.hasOnly(['username', 'location', 'updatedAt']) ||
+          changed.hasOnly(['theme', 'hasCustomTheme', 'updatedAt']) ||
+          (
+            changed.hasOnly([
+              'xp', 'maxXp', 'level', 'completedCount', 'categoryCounts',
+              'streakDays', 'lastActiveDate', 'lastCompletedCardId', 'updatedAt'
+            ])
+            && isValidId(after.get('lastCompletedCardId', ''))
+            && after.lastCompletedCardId != before.get('lastCompletedCardId', '')
+            && isValidCompletionProgress(userId, before, after)
+          )
+        );
+    }
+
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll([
           'uid', 'username', 'email', 'location', 'theme',
@@ -121,7 +230,7 @@ service cloud.firestore {
           'uid', 'username', 'email', 'location', 'theme', 'hasCustomTheme',
           'xp', 'maxXp', 'level', 'completedCount',
           'categoryCounts', 'streakDays', 'lastActiveDate',
-          'createdAt', 'updatedAt'
+          'lastCompletedCardId', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.uid == userId
@@ -131,6 +240,7 @@ service cloud.firestore {
         && data.location is string && data.location.size() <= 80
         && isValidTheme(data.theme)
         && (!('hasCustomTheme' in data) || data.hasCustomTheme is bool)
+        && (!('lastCompletedCardId' in data) || isValidId(data.lastCompletedCardId))
         && data.xp is number && data.xp >= 0 && data.xp <= 1000000
         && data.maxXp is number && data.maxXp >= 50 && data.maxXp <= 1000000
         && data.level is number && data.level >= 1 && data.level <= 999
@@ -591,28 +701,14 @@ service cloud.firestore {
         && isOwner(userId)
         && isValidUserProfile(incoming(), userId)
         && hasInitialProgress(incoming())
+        && !('lastCompletedCardId' in incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
       allow update: if isVerifiedUser()
         && isValidId(userId)
         && isOwner(userId)
-        && isValidUserProfile(incoming(), userId)
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          incoming().diff(existing()).affectedKeys().hasOnly(['username', 'location', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'hasCustomTheme', 'updatedAt']) ||
-          (
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'xp', 'maxXp', 'level', 'completedCount', 'categoryCounts', 'streakDays', 'lastActiveDate', 'updatedAt'
-            ])
-            && incoming().completedCount >= existing().completedCount
-            && incoming().level >= existing().level
-          )
-        );
+        && isValidProfileUpdate(userId, existing(), incoming());
 
       allow delete: if false;
 
@@ -638,7 +734,14 @@ service cloud.firestore {
           && isValidSavedCard(incoming(), userId, cardId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            incoming().isCompleted == false ||
+            (
+              incoming().completedAt.size() > 0
+              && hasMatchingProfileCompletion(userId, cardId)
+            )
+          );
 
         allow update: if isVerifiedUser()
           && isValidId(userId)
@@ -656,6 +759,7 @@ service cloud.firestore {
               existing().isCompleted == false
               && incoming().isCompleted == true
               && incoming().completedAt.size() > 0
+              && hasMatchingProfileCompletion(userId, cardId)
               && incoming().diff(existing()).affectedKeys().hasOnly(['isCompleted', 'completedAt', 'updatedAt'])
             )
           );
