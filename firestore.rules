@@ -57,14 +57,13 @@ service cloud.firestore {
     function isValidTheme(theme) {
       return theme is string && theme.size() <= 32 && theme in [
         'Orijinal Krem',
-        'Cyberpunk',
-        'Anime Sakura',
-        'Savaş & Çelik',
         'Cozy Lo-Fi',
-        'Aşk & Romantik',
-        'Gece Moru',
-        'Siber Mavi',
-        'Yılbaşı'
+        'Yılbaşı',
+        'Anime Sakura',
+        'Eski Sahaf',
+        "90'lar Kaset",
+        'Ege Akşamı',
+        'Sisli Orman'
       ];
     }
 
@@ -197,6 +196,20 @@ service cloud.firestore {
         && after.updatedAt == request.time;
     }
 
+    function isValidBonusXpProgress(before, after) {
+      let sameLevelGain = after.level == before.level
+        && after.maxXp == before.maxXp
+        && after.xp > before.xp
+        && (after.xp - before.xp) <= 60;
+      let nextLevelGain = after.level == before.level + 1
+        && after.maxXp >= before.maxXp
+        && after.maxXp <= 1000000
+        && after.xp >= 0
+        && after.xp < after.maxXp
+        && ((before.maxXp - before.xp) + after.xp) <= 60;
+      return sameLevelGain || nextLevelGain;
+    }
+
     function isValidProfileUpdate(userId, before, after) {
       let changed = after.diff(before).affectedKeys();
 
@@ -207,6 +220,10 @@ service cloud.firestore {
         && (
           changed.hasOnly(['username', 'location', 'updatedAt']) ||
           changed.hasOnly(['theme', 'hasCustomTheme', 'updatedAt']) ||
+          (
+            changed.hasOnly(['xp', 'maxXp', 'level', 'updatedAt'])
+            && isValidBonusXpProgress(before, after)
+          ) ||
           (
             changed.hasOnly([
               'xp', 'maxXp', 'level', 'completedCount', 'categoryCounts',
@@ -678,6 +695,141 @@ service cloud.firestore {
         && isValidOptionalHttpsUrl(data.poster, 500)
         && isValidId(data.updatedByUid)
         && data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    // ==========================================
+    // Validation Blueprint: RadioSettings & RadioTrack (/settings/radio)
+    // ==========================================
+    function isValidAudioUrl(url) {
+      return url is string
+        && url.size() >= 7
+        && url.size() <= 1000
+        && (
+          url.matches('^https://[^\\s]+$')
+          || (
+            url.matches('^/audio/[a-zA-Z0-9._\\-/]+\\.(mp3|ogg|m4a|wav|aac|flac)$')
+            && !url.matches('.*\\.\\..*')
+            && !url.matches('.*//.*')
+          )
+        );
+    }
+
+    function isValidRadioStoragePath(path) {
+      return path is string
+        && path.size() <= 240
+        && (path == '' || path.matches('^radio-tracks/[a-zA-Z0-9._-]{1,120}$'));
+    }
+
+    function isValidRadioSettings(data) {
+      return data.keys().hasAll([
+          'settingId', 'enabled', 'activeTrackId', 'updatedByUid', 'updatedByName', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'settingId', 'enabled', 'activeTrackId', 'updatedByUid', 'updatedByName', 'updatedAt'
+        ])
+        && data.settingId == 'radio'
+        && data.enabled is bool
+        && data.activeTrackId is string
+        && data.activeTrackId.size() <= 64
+        && (data.activeTrackId == '' || isValidId(data.activeTrackId))
+        && isValidId(data.updatedByUid)
+        && data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRadioTrack(data, trackId) {
+      return data.keys().hasAll([
+          'trackId', 'title', 'audioUrl', 'storagePath', 'order',
+          'createdByUid', 'updatedByUid', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'trackId', 'title', 'audioUrl', 'storagePath', 'order',
+          'createdByUid', 'updatedByUid', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.trackId)
+        && data.trackId == trackId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && isValidAudioUrl(data.audioUrl)
+        && isValidRadioStoragePath(data.storagePath)
+        && data.order is int && data.order >= 0 && data.order <= 10000
+        && isValidId(data.createdByUid)
+        && isValidId(data.updatedByUid)
+        && data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ==========================================
+    // Validation Blueprint: Boşluk Korusu (GroveTree & GrovePublic)
+    // ==========================================
+    function isValidGroveSpecies(s) {
+      return s is string && s in ['zeytin', 'mese', 'cinar', 'badem', 'ihlamur'];
+    }
+
+    function isValidGroveLogItem(item) {
+      return item is map
+        && item.keys().hasAll(['date', 'source', 'xp', 'message'])
+        && item.keys().hasOnly(['date', 'source', 'xp', 'message'])
+        && item.date is string && item.date.size() <= 32
+        && item.source is string && item.source.size() <= 32
+        && item.xp is int && item.xp >= 0 && item.xp <= 500
+        && item.message is string && item.message.size() <= 160;
+    }
+
+    function isValidGroveTree(data) {
+      return data.keys().hasAll([
+          'speciesId', 'nickname', 'plantedAt', 'totalXp', 'stage',
+          'lastWateredDate', 'streakDays', 'bonusTaskCount', 'status',
+          'temaEligible', 'temaClaimStatus', 'logs', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'speciesId', 'nickname', 'plantedAt', 'totalXp', 'stage',
+          'lastWateredDate', 'streakDays', 'bonusTaskCount', 'status',
+          'temaEligible', 'temaClaimStatus', 'temaClaimNote', 'logs', 'updatedAt'
+        ])
+        && isValidGroveSpecies(data.speciesId)
+        && data.nickname is string && data.nickname.size() <= 32
+        && data.plantedAt is timestamp
+        && data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 500000
+        && data.stage is int && data.stage >= 1 && data.stage <= 5
+        && data.lastWateredDate is string && data.lastWateredDate.size() <= 16
+        && (data.lastWateredDate == '' || data.lastWateredDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000
+        && data.bonusTaskCount is int && data.bonusTaskCount >= 0 && data.bonusTaskCount <= 100000
+        && data.status is string && data.status in ['active', 'resting']
+        && data.temaEligible is bool
+        && data.temaClaimStatus is string && data.temaClaimStatus in ['none', 'pending', 'donated']
+        && (!('temaClaimNote' in data) || (data.temaClaimNote is string && data.temaClaimNote.size() <= 240))
+        && data.logs is list && data.logs.size() <= 20
+        && (data.logs.size() == 0 || isValidGroveLogItem(data.logs[0]))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGrovePublic(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'ownerName', 'speciesId', 'nickname', 'stage',
+          'totalXp', 'progressPercent', 'streakDays', 'status',
+          'temaClaimStatus', 'plantedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'ownerName', 'speciesId', 'nickname', 'stage',
+          'totalXp', 'progressPercent', 'streakDays', 'status',
+          'temaClaimStatus', 'temaClaimNote', 'plantedAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 40
+        && isValidGroveSpecies(data.speciesId)
+        && data.nickname is string && data.nickname.size() <= 32
+        && data.stage is int && data.stage >= 1 && data.stage <= 5
+        && data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 500000
+        && data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100
+        && data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000
+        && data.status is string && data.status in ['active', 'resting']
+        && data.temaClaimStatus is string && data.temaClaimStatus in ['none', 'pending', 'donated']
+        && (!('temaClaimNote' in data) || (data.temaClaimNote is string && data.temaClaimNote.size() <= 240))
+        && data.plantedAt is timestamp
         && data.updatedAt is timestamp;
     }
 
@@ -1194,6 +1346,442 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
 
       allow delete: if isModeratorOrAdmin() && isValidId(cardId);
+    }
+
+    // ==========================================
+    // Collection: /settings/{settingId} (Admin-Only Global Lo-Fi Radio)
+    // ==========================================
+    match /settings/{settingId} {
+      allow get: if settingId == 'radio';
+      allow list: if false;
+
+      allow create: if settingId == 'radio'
+        && isAdmin()
+        && isValidRadioSettings(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if settingId == 'radio'
+        && isAdmin()
+        && isValidRadioSettings(incoming())
+        && incoming().settingId == 'radio'
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+
+      match /tracks/{trackId} {
+        allow get: if settingId == 'radio' && isValidId(trackId);
+        allow list: if settingId == 'radio'
+          && request.query.limit != null
+          && request.query.limit <= 100;
+
+        allow create: if settingId == 'radio'
+          && isAdmin()
+          && isValidId(trackId)
+          && isValidRadioTrack(incoming(), trackId)
+          && incoming().createdByUid == request.auth.uid
+          && incoming().updatedByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if settingId == 'radio'
+          && isAdmin()
+          && isValidId(trackId)
+          && isValidRadioTrack(incoming(), trackId)
+          && incoming().trackId == existing().trackId
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().updatedByUid == request.auth.uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+
+        allow delete: if settingId == 'radio'
+          && isAdmin()
+          && isValidId(trackId);
+      }
+    }
+
+    // ==========================================
+    // Subcollection: /users/{userId}/grove/{docId} (Boşluk Korusu Private Tree)
+    // ==========================================
+    match /users/{userId}/grove/{docId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && docId == 'tree'
+        && (isOwner(userId) || isAdmin());
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && docId == 'tree'
+        && isOwner(userId)
+        && isValidGroveTree(incoming())
+        && incoming().temaClaimStatus == 'none'
+        && incoming().temaEligible == false
+        && incoming().plantedAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && docId == 'tree'
+        && isValidGroveTree(incoming())
+        && incoming().plantedAt == existing().plantedAt
+        && incoming().updatedAt == request.time
+        && (
+          (isVerifiedUser()
+            && isOwner(userId)
+            && !incoming().diff(existing()).affectedKeys().hasAny(['temaClaimNote'])
+            && (
+              (existing().temaClaimStatus == 'donated' && incoming().temaClaimStatus == 'donated')
+              || (existing().temaClaimStatus != 'donated' && incoming().temaClaimStatus == existing().temaClaimStatus)
+              || (existing().temaClaimStatus == 'none' && incoming().temaClaimStatus == 'pending' && incoming().temaEligible == true)
+            ))
+          || (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['temaClaimStatus', 'temaClaimNote', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+
+    // ==========================================
+    // Collection: /grovePublic/{userId} (Ortak Koru Public Non-PII Showcase)
+    // ==========================================
+    match /grovePublic/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if request.query.limit != null && request.query.limit <= 60;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidGrovePublic(incoming(), userId)
+        && incoming().temaClaimStatus == 'none'
+        && incoming().plantedAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidGrovePublic(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().plantedAt == existing().plantedAt
+        && incoming().updatedAt == request.time
+        && (
+          (isVerifiedUser()
+            && isOwner(userId)
+            && !incoming().diff(existing()).affectedKeys().hasAny(['temaClaimNote'])
+            && (
+              (existing().temaClaimStatus == 'donated' && incoming().temaClaimStatus == 'donated')
+              || (existing().temaClaimStatus != 'donated' && incoming().temaClaimStatus == existing().temaClaimStatus)
+              || (existing().temaClaimStatus == 'none' && incoming().temaClaimStatus == 'pending' && incoming().progressPercent >= 100)
+            ))
+          || (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['temaClaimStatus', 'temaClaimNote', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // ==========================================
+    // Mini Games & Daily Rituals Validation Helpers
+    // ==========================================
+    function isValidWeekKey(val) {
+      return val is string && val.matches('^[0-9]{4}-W[0-9]{2}$');
+    }
+
+    function isValidCampfireReactions(r) {
+      return r is map
+        && r.keys().hasAll(['tea', 'leaf', 'fire'])
+        && r.keys().hasOnly(['tea', 'leaf', 'fire'])
+        && r.tea is int && r.tea >= 0 && r.tea <= 100000
+        && r.leaf is int && r.leaf >= 0 && r.leaf <= 100000
+        && r.fire is int && r.fire >= 0 && r.fire <= 100000;
+    }
+
+    function isSingleReactionStep(before, after) {
+      let dt = after.tea - before.tea;
+      let dl = after.leaf - before.leaf;
+      let df = after.fire - before.fire;
+      return dt >= -1 && dt <= 1
+        && dl >= -1 && dl <= 1
+        && df >= -1 && df <= 1;
+    }
+
+    // /users/{userId}/focusSessions/{sessionId}
+    match /users/{userId}/focusSessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && isValidId(userId) && isOwner(userId)
+        && request.query.limit != null && request.query.limit <= 60;
+      allow create: if isVerifiedUser()
+        && isValidId(userId) && isOwner(userId) && isValidId(sessionId)
+        && incoming().keys().hasAll(['sessionId', 'dateKey', 'mode', 'durationMinutes', 'xpEarned', 'createdAt'])
+        && incoming().keys().hasOnly(['sessionId', 'dateKey', 'mode', 'durationMinutes', 'xpEarned', 'createdAt'])
+        && incoming().sessionId == sessionId
+        && isValidDateKey(incoming().dateKey)
+        && incoming().mode in ['tea', 'coffee', 'custom']
+        && incoming().durationMinutes is int && incoming().durationMinutes >= 1 && incoming().durationMinutes <= 60
+        && incoming().xpEarned is int && incoming().xpEarned >= 0 && incoming().xpEarned <= 40
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // /users/{userId}/dailyGuess/{dateKey} (immutable once played)
+    match /users/{userId}/dailyGuess/{dateKey} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId) && isValidDateKey(dateKey);
+      allow list: if isSignedIn() && isValidId(userId) && isOwner(userId)
+        && request.query.limit != null && request.query.limit <= 30;
+      allow create: if isVerifiedUser()
+        && isValidId(userId) && isOwner(userId) && isValidDateKey(dateKey)
+        && incoming().keys().hasAll(['dateKey', 'questionId', 'won', 'cluesUsed', 'guessedText', 'xpEarned', 'createdAt'])
+        && incoming().keys().hasOnly(['dateKey', 'questionId', 'won', 'cluesUsed', 'guessedText', 'xpEarned', 'createdAt'])
+        && incoming().dateKey == dateKey
+        && incoming().questionId is string && incoming().questionId.size() >= 1 && incoming().questionId.size() <= 80
+        && incoming().won is bool
+        && incoming().cluesUsed is int && incoming().cluesUsed >= 1 && incoming().cluesUsed <= 3
+        && incoming().guessedText is string && incoming().guessedText.size() <= 120
+        && incoming().xpEarned is int && incoming().xpEarned >= 0 && incoming().xpEarned <= 40
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // /users/{userId}/gratitudeJar/{noteId}
+    match /users/{userId}/gratitudeJar/{noteId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && isValidId(userId) && isOwner(userId)
+        && request.query.limit != null && request.query.limit <= 120;
+      allow create: if isVerifiedUser()
+        && isValidId(userId) && isOwner(userId) && isValidId(noteId)
+        && incoming().keys().hasAll(['noteId', 'text', 'dateKey', 'createdAt'])
+        && incoming().keys().hasOnly(['noteId', 'text', 'dateKey', 'createdAt'])
+        && incoming().noteId == noteId
+        && incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 240
+        && isValidDateKey(incoming().dateKey)
+        && incoming().createdAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId) && isValidId(noteId);
+      allow update: if false;
+    }
+
+    // /users/{userId}/weeklyChallenges/{weekKey}
+    match /users/{userId}/weeklyChallenges/{weekKey} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId) && isValidWeekKey(weekKey);
+      allow list: if isSignedIn() && isValidId(userId) && isOwner(userId)
+        && request.query.limit != null && request.query.limit <= 60;
+      allow create: if isVerifiedUser()
+        && isValidId(userId) && isOwner(userId) && isValidWeekKey(weekKey)
+        && incoming().keys().hasAll(['weekKey', 'cardsDone', 'jarDays', 'focusDone', 'bonusClaimed', 'updatedAt'])
+        && incoming().keys().hasOnly(['weekKey', 'cardsDone', 'jarDays', 'focusDone', 'bonusClaimed', 'updatedAt'])
+        && incoming().weekKey == weekKey
+        && incoming().cardsDone is int && incoming().cardsDone >= 0 && incoming().cardsDone <= 100
+        && incoming().jarDays is int && incoming().jarDays >= 0 && incoming().jarDays <= 7
+        && incoming().focusDone is int && incoming().focusDone >= 0 && incoming().focusDone <= 100
+        && incoming().bonusClaimed is bool
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId) && isOwner(userId) && isValidWeekKey(weekKey)
+        && incoming().keys().hasAll(['weekKey', 'cardsDone', 'jarDays', 'focusDone', 'bonusClaimed', 'updatedAt'])
+        && incoming().keys().hasOnly(['weekKey', 'cardsDone', 'jarDays', 'focusDone', 'bonusClaimed', 'updatedAt'])
+        && incoming().weekKey == existing().weekKey
+        && incoming().cardsDone is int && incoming().cardsDone >= existing().cardsDone && incoming().cardsDone <= 100
+        && incoming().jarDays is int && incoming().jarDays >= existing().jarDays && incoming().jarDays <= 7
+        && incoming().focusDone is int && incoming().focusDone >= existing().focusDone && incoming().focusDone <= 100
+        && (incoming().bonusClaimed == existing().bonusClaimed || (existing().bonusClaimed == false && incoming().bonusClaimed == true))
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // /campfire/{dateKey}/answers/{answerUid}
+    match /campfire/{dateKey}/answers/{answerUid} {
+      allow get: if isValidDateKey(dateKey) && isValidId(answerUid);
+      allow list: if isValidDateKey(dateKey)
+        && request.query.limit != null && request.query.limit <= 60;
+      allow create: if isVerifiedUser()
+        && isValidDateKey(dateKey) && isValidId(answerUid)
+        && answerUid == request.auth.uid
+        && incoming().keys().hasAll(['uid', 'authorName', 'dateKey', 'text', 'reactions', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'authorName', 'dateKey', 'text', 'reactions', 'createdAt'])
+        && incoming().uid == request.auth.uid
+        && incoming().authorName is string && incoming().authorName.size() >= 1 && incoming().authorName.size() <= 40
+        && incoming().dateKey == dateKey
+        && incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 240
+        && isValidCampfireReactions(incoming().reactions)
+        && incoming().reactions.tea == 0
+        && incoming().reactions.leaf == 0
+        && incoming().reactions.fire == 0
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidDateKey(dateKey) && isValidId(answerUid)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['reactions'])
+        && isValidCampfireReactions(incoming().reactions)
+        && isSingleReactionStep(existing().reactions, incoming().reactions);
+      allow delete: if isValidDateKey(dateKey) && isValidId(answerUid)
+        && (isOwner(answerUid) || isAdmin());
+    }
+
+    // /campfireQuestions/{dateKey} (Admin-managed daily prompts)
+    match /campfireQuestions/{dateKey} {
+      allow get: if isValidDateKey(dateKey);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create, update: if isAdmin() && isValidDateKey(dateKey)
+        && incoming().keys().hasAll(['dateKey', 'question', 'updatedByUid', 'updatedAt'])
+        && incoming().keys().hasOnly(['dateKey', 'question', 'updatedByUid', 'updatedAt'])
+        && incoming().dateKey == dateKey
+        && incoming().question is string && incoming().question.size() >= 5 && incoming().question.size() <= 220
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidDateKey(dateKey);
+    }
+
+    // /dailyGuessQuestions/{questionId} (Admin-managed 3-clue trivia questions)
+    match /dailyGuessQuestions/{questionId} {
+      allow get: if isValidId(questionId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create, update: if isAdmin() && isValidId(questionId)
+        && incoming().keys().hasAll(['questionId', 'category', 'title', 'clues', 'aliases', 'dateKey', 'updatedByUid', 'updatedAt'])
+        && incoming().keys().hasOnly(['questionId', 'category', 'title', 'clues', 'aliases', 'dateKey', 'updatedByUid', 'updatedAt'])
+        && incoming().questionId == questionId
+        && incoming().category in ['Müzik', 'Edebiyat', 'Sinema & Dizi', 'Film', 'Kitap', 'Dizi']
+        && incoming().title is string && incoming().title.size() >= 1 && incoming().title.size() <= 120
+        && incoming().clues is list && incoming().clues.size() == 3
+        && incoming().clues[0] is string && incoming().clues[0].size() <= 220
+        && incoming().clues[1] is string && incoming().clues[1].size() <= 220
+        && incoming().clues[2] is string && incoming().clues[2].size() <= 220
+        && incoming().aliases is list && incoming().aliases.size() <= 10
+        && (incoming().dateKey == '' || isValidDateKey(incoming().dateKey))
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(questionId);
+    }
+
+    // ==========================================
+    // Nostaljik Forum (/forumTopics & /replies)
+    // ==========================================
+    function isValidForumCategory(cat) {
+      return cat is string && cat in [
+        'Serbest Sohbet',
+        'Kitap, Film & Dizi',
+        'Müzik & Keşif',
+        'Oyun & Hobiler'
+      ];
+    }
+
+    function isValidThankStep(before, after) {
+      return after.thankedBy is list
+        && before.thankedBy is list
+        && after.thankedBy.size() <= 500
+        && !(request.auth.uid in before.thankedBy)
+        && request.auth.uid in after.thankedBy
+        && after.thankedBy.hasAll(before.thankedBy)
+        && after.thankedBy.size() == before.thankedBy.size() + 1
+        && after.thanksCount is int
+        && before.thanksCount is int
+        && after.thanksCount == before.thanksCount + 1;
+    }
+
+    function isValidForumTopicCreate(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'body', 'authorId', 'authorName',
+          'authorLevel', 'authorTreeLabel', 'isPinned', 'isLocked',
+          'replyCount', 'thanksCount', 'thankedBy', 'lastReplyAt',
+          'lastReplyBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'category', 'body', 'authorId', 'authorName',
+          'authorLevel', 'authorTreeLabel', 'isPinned', 'isLocked',
+          'replyCount', 'thanksCount', 'thankedBy', 'lastReplyAt',
+          'lastReplyBy', 'createdAt'
+        ])
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && isValidForumCategory(data.category)
+        && data.body is string && data.body.size() >= 5 && data.body.size() <= 3000
+        && data.authorId == request.auth.uid
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40
+        && data.authorLevel is int && data.authorLevel >= 1 && data.authorLevel <= 999
+        && data.authorTreeLabel is string && data.authorTreeLabel.size() <= 60
+        && data.isPinned == false
+        && data.isLocked == false
+        && data.replyCount == 0
+        && data.thanksCount == 0
+        && data.thankedBy is list && data.thankedBy.size() == 0
+        && data.lastReplyAt == request.time
+        && data.lastReplyBy == ''
+        && data.createdAt == request.time;
+    }
+
+    function isValidForumReplyCreate(data) {
+      return data.keys().hasAll([
+          'body', 'authorId', 'authorName', 'authorLevel',
+          'authorTreeLabel', 'thanksCount', 'thankedBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'body', 'authorId', 'authorName', 'authorLevel',
+          'authorTreeLabel', 'thanksCount', 'thankedBy', 'createdAt'
+        ])
+        && data.body is string && data.body.size() >= 2 && data.body.size() <= 2000
+        && data.authorId == request.auth.uid
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40
+        && data.authorLevel is int && data.authorLevel >= 1 && data.authorLevel <= 999
+        && data.authorTreeLabel is string && data.authorTreeLabel.size() <= 60
+        && data.thanksCount == 0
+        && data.thankedBy is list && data.thankedBy.size() == 0
+        && data.createdAt == request.time;
+    }
+
+    match /forumTopics/{topicId} {
+      allow get: if isValidId(topicId);
+      allow list: if request.query.limit != null && request.query.limit <= 60;
+
+      allow create: if isVerifiedUser()
+        && isValidId(topicId)
+        && isValidForumTopicCreate(incoming());
+
+      allow update: if isValidId(topicId) && (
+        (
+          isAdmin()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isPinned', 'isLocked'])
+          && incoming().isPinned is bool
+          && incoming().isLocked is bool
+        ) || (
+          isAdmin()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['replyCount'])
+          && incoming().replyCount is int
+          && incoming().replyCount >= 0
+          && incoming().replyCount <= existing().replyCount
+        ) || (
+          isVerifiedUser()
+          && existing().isLocked == false
+          && incoming().diff(existing()).affectedKeys().hasOnly(['replyCount', 'lastReplyAt', 'lastReplyBy'])
+          && incoming().replyCount is int
+          && incoming().replyCount == existing().replyCount + 1
+          && incoming().lastReplyAt == request.time
+          && incoming().lastReplyBy is string
+          && incoming().lastReplyBy.size() >= 1
+          && incoming().lastReplyBy.size() <= 40
+        ) || (
+          isVerifiedUser()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['thanksCount', 'thankedBy'])
+          && isValidThankStep(existing(), incoming())
+        )
+      );
+
+      allow delete: if isAdmin() && isValidId(topicId);
+
+      match /replies/{replyId} {
+        allow get: if isValidId(topicId) && isValidId(replyId);
+        allow list: if isValidId(topicId)
+          && request.query.limit != null
+          && request.query.limit <= 100;
+
+        allow create: if isVerifiedUser()
+          && isValidId(topicId)
+          && isValidId(replyId)
+          && exists(/databases/$(database)/documents/forumTopics/$(topicId))
+          && get(/databases/$(database)/documents/forumTopics/$(topicId)).data.isLocked == false
+          && isValidForumReplyCreate(incoming());
+
+        allow update: if isVerifiedUser()
+          && isValidId(topicId)
+          && isValidId(replyId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['thanksCount', 'thankedBy'])
+          && isValidThankStep(existing(), incoming());
+
+        allow delete: if isAdmin() && isValidId(topicId) && isValidId(replyId);
+      }
     }
   }
 }

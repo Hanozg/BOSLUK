@@ -2,8 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Bell, Check, Keyboard, Palette, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
 import { clearApiCache } from '../services/apiServices';
 import type { DailyReminderPrefs } from '../services/dailyNotifications';
-import { THEME_OPTIONS, type ThemeName } from '../types/bosluk';
+import {
+  THEME_OPTIONS,
+  type RadioSettingsData,
+  type RadioTrackRecord,
+  type ThemeName,
+} from '../types/bosluk';
 import { DailyReminderPanel } from './DailyReminderPanel';
+import { RadioAdminSection } from './RadioAdminSection';
 
 interface SettingsViewProps {
   activeTheme: ThemeName;
@@ -17,6 +23,17 @@ interface SettingsViewProps {
   onUpdateReminderPrefs: (next: DailyReminderPrefs) => void;
   addedTodayCount?: number;
   onOpenTab?: (tab: 'wordle' | 'explore') => void;
+  radioSettings: RadioSettingsData;
+  radioTracks: RadioTrackRecord[];
+  onToggleRadioEnabled: (enabled: boolean) => Promise<void>;
+  onSelectActiveRadioTrack: (trackId: string) => Promise<void>;
+  onAddRadioTrack: (payload: {
+    title: string;
+    audioUrl: string;
+    storagePath: string;
+  }) => Promise<void>;
+  onReorderRadioTracks: (orderedTracks: RadioTrackRecord[]) => Promise<void>;
+  onDeleteRadioTrack: (trackId: string, storagePath?: string) => Promise<void>;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -31,6 +48,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUpdateReminderPrefs,
   addedTodayCount = 0,
   onOpenTab,
+  radioSettings,
+  radioTracks,
+  onToggleRadioEnabled,
+  onSelectActiveRadioTrack,
+  onAddRadioTrack,
+  onReorderRadioTracks,
+  onDeleteRadioTrack,
 }) => {
   const [cacheMessage, setCacheMessage] = useState('');
   const [defaultDraft, setDefaultDraft] = useState<ThemeName>(defaultTheme);
@@ -169,7 +193,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   style={{
                     background: theme.backdropImage
                       ? theme.swatches[0]
-                      : `linear-gradient(135deg, ${theme.swatches[0]} 0%, ${theme.swatches[1]} 55%, ${theme.swatches[2]}33 100%)`,
+                      : `radial-gradient(circle at 82% 24%, ${theme.swatches[2]}55 0%, transparent 48%), radial-gradient(circle at 18% 82%, ${theme.swatches[3]}44 0%, transparent 52%), linear-gradient(135deg, ${theme.swatches[0]} 0%, ${theme.swatches[1]} 100%)`,
                   }}
                 >
                   {theme.backdropImage && (
@@ -262,6 +286,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           onOpenTab={onOpenTab}
         />
       </section>
+
+      {/* Admin-Only Music / Lo-Fi Radio Management */}
+      {isAdmin && (
+        <RadioAdminSection
+          settings={radioSettings}
+          tracks={radioTracks}
+          onToggleEnabled={onToggleRadioEnabled}
+          onSelectActiveTrack={onSelectActiveRadioTrack}
+          onAddTrack={onAddRadioTrack}
+          onReorderTracks={onReorderRadioTracks}
+          onDeleteTrack={onDeleteRadioTrack}
+        />
+      )}
 
       {/* Keyboard Shortcuts & API Cache */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

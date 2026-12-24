@@ -33,14 +33,13 @@
           "type": "string",
           "enum": [
             "Orijinal Krem",
-            "Cyberpunk",
-            "Anime Sakura",
-            "Savaş & Çelik",
             "Cozy Lo-Fi",
-            "Aşk & Romantik",
-            "Gece Moru",
-            "Siber Mavi",
-            "Yılbaşı"
+            "Yılbaşı",
+            "Anime Sakura",
+            "Eski Sahaf",
+            "90'lar Kaset",
+            "Ege Akşamı",
+            "Sisli Orman"
           ],
           "maxLength": 32,
           "description": "Active visual theme palette."
@@ -849,14 +848,13 @@
           "type": "string",
           "enum": [
             "Orijinal Krem",
-            "Cyberpunk",
-            "Anime Sakura",
-            "Savaş & Çelik",
             "Cozy Lo-Fi",
-            "Aşk & Romantik",
-            "Gece Moru",
-            "Siber Mavi",
-            "Yılbaşı"
+            "Yılbaşı",
+            "Anime Sakura",
+            "Eski Sahaf",
+            "90'lar Kaset",
+            "Ege Akşamı",
+            "Sisli Orman"
           ],
           "maxLength": 32,
           "description": "Optional default starting theme applied to guests and users who have not saved a custom theme; editable only by admins."
@@ -1116,6 +1114,266 @@
         "updatedByName",
         "updatedAt"
       ]
+    },
+    "RadioSettings": {
+      "title": "RadioSettings",
+      "description": "Global site-wide Lo-Fi YouTube radio state managed strictly by admins and synced live to all visitors.",
+      "type": "object",
+      "properties": {
+        "settingId": {
+          "type": "string",
+          "enum": ["radio"],
+          "description": "Singleton settings document identifier."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the site-wide Lo-Fi radio launcher is active for visitors."
+        },
+        "activeTrackId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ID of the currently selected track in the tracks subcollection, or empty string."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who updated the radio settings."
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name of the admin who updated the radio settings."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest radio settings update."
+        }
+      },
+      "required": [
+        "settingId",
+        "enabled",
+        "activeTrackId",
+        "updatedByUid",
+        "updatedByName",
+        "updatedAt"
+      ]
+    },
+    "RadioTrack": {
+      "title": "RadioTrack",
+      "description": "Audio-only MP3/OGG/M4A track stored in Firebase Storage or referenced via direct HTTPS URL in the site-wide Lo-Fi radio queue, writable strictly by admins.",
+      "type": "object",
+      "properties": {
+        "trackId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID of the radio track."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Human-readable track title shown in the mini player and admin list."
+        },
+        "audioUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000,
+          "description": "Validated HTTPS audio file URL (Firebase Storage download URL or direct HTTPS audio link)."
+        },
+        "storagePath": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Firebase Storage path under radio-tracks/ for uploaded audio files, or empty string for external URLs."
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000,
+          "description": "Sort order for track cycling."
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who added the track."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who last updated the track."
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name of the admin who last updated the track."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "trackId",
+        "title",
+        "audioUrl",
+        "storagePath",
+        "order",
+        "createdByUid",
+        "updatedByUid",
+        "updatedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GroveTree": {
+      "title": "GroveTree",
+      "description": "User's private 1-year personal tree state inside Boşluk Korusu; only admins may mark TEMA donations as completed.",
+      "type": "object",
+      "properties": {
+        "speciesId": {
+          "type": "string",
+          "enum": ["zeytin", "mese", "cinar", "badem", "ihlamur"],
+          "description": "Chosen tree species."
+        },
+        "nickname": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Optional custom name given to the tree."
+        },
+        "plantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp of when the seed was planted."
+        },
+        "totalXp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500000,
+          "description": "Accumulated growth XP of the tree."
+        },
+        "stage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "Visual growth stage from 1 (Tohum) to 5 (Ulu Ağaç)."
+        },
+        "lastWateredDate": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "Last daily watering date in YYYY-MM-DD format (or empty before first watering)."
+        },
+        "streakDays": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000,
+          "description": "Consecutive daily watering streak."
+        },
+        "bonusTaskCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Count of completed 2x primary growth tasks for this species."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "resting"],
+          "description": "Resting state triggered gently after 3+ inactive days (never dies)."
+        },
+        "temaEligible": {
+          "type": "boolean",
+          "description": "True when both 365 days and 100% growth (3650 XP) are reached."
+        },
+        "temaClaimStatus": {
+          "type": "string",
+          "enum": ["none", "pending", "donated"],
+          "description": "TEMA Vakfı sapling donation claim state; 'donated' is strictly admin-only."
+        },
+        "temaClaimNote": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional admin note or donation certificate reference."
+        },
+        "logs": {
+          "type": "array",
+          "maxItems": 20,
+          "description": "Recent 20 growth log entries."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "speciesId",
+        "nickname",
+        "plantedAt",
+        "totalXp",
+        "stage",
+        "lastWateredDate",
+        "streakDays",
+        "bonusTaskCount",
+        "status",
+        "temaEligible",
+        "temaClaimStatus",
+        "logs",
+        "updatedAt"
+      ]
+    },
+    "GrovePublic": {
+      "title": "GrovePublic",
+      "description": "Non-PII public showcase summary of a user's tree for Ortak Koru and admin TEMA claim tracking.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "speciesId": { "type": "string", "enum": ["zeytin", "mese", "cinar", "badem", "ihlamur"] },
+        "nickname": { "type": "string", "maxLength": 32 },
+        "stage": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "totalXp": { "type": "integer", "minimum": 0, "maximum": 500000 },
+        "progressPercent": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "streakDays": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "status": { "type": "string", "enum": ["active", "resting"] },
+        "temaClaimStatus": { "type": "string", "enum": ["none", "pending", "donated"] },
+        "temaClaimNote": { "type": "string", "maxLength": 240 },
+        "plantedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "ownerName",
+        "speciesId",
+        "nickname",
+        "stage",
+        "totalXp",
+        "progressPercent",
+        "streakDays",
+        "status",
+        "temaClaimStatus",
+        "plantedAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1130,6 +1388,14 @@
     "/users/{userId}/journalEntries/{dateKey}": {
       "schema": { "$ref": "#/entities/JournalEntry" },
       "description": "Private owner-only dated diary and agenda notes."
+    },
+    "/users/{userId}/grove/{docId}": {
+      "schema": { "$ref": "#/entities/GroveTree" },
+      "description": "Owner's private 1-year Boşluk Korusu tree document (singleton 'tree'). Admin-only for marking TEMA donations as completed."
+    },
+    "/grovePublic/{userId}": {
+      "schema": { "$ref": "#/entities/GrovePublic" },
+      "description": "Public non-PII tree cards for Ortak Koru browsing and admin TEMA claim queue."
     },
     "/contactMessages/{messageId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },
@@ -1174,6 +1440,22 @@
     "/cardOverrides/{cardId}": {
       "schema": { "$ref": "#/entities/CardOverride" },
       "description": "Global per-card edits and soft-deletes (hides) managed by moderators and admins inside categories and subcategories."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/RadioSettings" },
+      "description": "Publicly readable site-wide settings (singleton document 'radio') writable strictly by admins."
+    },
+    "/settings/{settingId}/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/RadioTrack" },
+      "description": "Subcollection of audio-only Lo-Fi radio tracks writable strictly by admins."
+    },
+    "/forumTopics/{topicId}": {
+      "description": "Classic 2010s nostalgic forum topics readable publicly, creatable by verified users, moderatable strictly by admins (pin, lock, delete).",
+      "schema": { "type": "object" }
+    },
+    "/forumTopics/{topicId}/replies/{replyId}": {
+      "description": "Replies under a forum topic; creatable by verified users when parent topic is unlocked, single +1 thanks per user, deletable strictly by admins.",
+      "schema": { "type": "object" }
     }
   }
 }

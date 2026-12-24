@@ -143,6 +143,70 @@ const CREST_PALETTES: Record<string, SvgCrestPalette> = {
     frameDark: '#4a0d38',
     rayColor: '#f472b6',
   },
+  ilk_damla: {
+    bgInner: '#134e4a',
+    bgOuter: '#06201f',
+    frameLight: '#ccfbf1',
+    frameMid: '#14b8a6',
+    frameDark: '#0f766e',
+    rayColor: '#5eead4',
+  },
+  kok_saldi: {
+    bgInner: '#365314',
+    bgOuter: '#142108',
+    frameLight: '#ecfccb',
+    frameMid: '#84cc16',
+    frameDark: '#3f6212',
+    rayColor: '#a3e635',
+  },
+  kendi_ritminde: {
+    bgInner: '#14532d',
+    bgOuter: '#052212',
+    frameLight: '#fde68a',
+    frameMid: '#d97706',
+    frameDark: '#166534',
+    rayColor: '#fbbf24',
+  },
+  dort_mevsim_90: {
+    bgInner: '#166534',
+    bgOuter: '#062514',
+    frameLight: '#bbf7d0',
+    frameMid: '#22c55e',
+    frameDark: '#14532d',
+    rayColor: '#86efac',
+  },
+  dort_mevsim_180: {
+    bgInner: '#78350f',
+    bgOuter: '#271104',
+    frameLight: '#fef08a',
+    frameMid: '#f59e0b',
+    frameDark: '#78350f',
+    rayColor: '#fcd34d',
+  },
+  dort_mevsim_270: {
+    bgInner: '#7c2d12',
+    bgOuter: '#220b05',
+    frameLight: '#fed7aa',
+    frameMid: '#ea580c',
+    frameDark: '#7c2d12',
+    rayColor: '#fb923c',
+  },
+  topragin_dostu: {
+    bgInner: '#064e3b',
+    bgOuter: '#021d15',
+    frameLight: '#fef9c3',
+    frameMid: '#eab308',
+    frameDark: '#065f46',
+    rayColor: '#facc15',
+  },
+  haftanin_ritmi: {
+    bgInner: '#1e3a5f',
+    bgOuter: '#091526',
+    frameLight: '#fde68a',
+    frameMid: '#d97706',
+    frameDark: '#78350f',
+    rayColor: '#fbbf24',
+  },
 };
 
 function renderSteamCrestMotif(badgeId: string): React.ReactNode {
@@ -374,6 +438,67 @@ function renderSteamCrestMotif(badgeId: string): React.ReactNode {
           <ellipse cx="62" cy="118" rx="6" ry="3.5" transform="rotate(-25 62 118)" fill="#fce7f3" />
           <ellipse cx="140" cy="108" rx="6" ry="3.5" transform="rotate(30 140 108)" fill="#fce7f3" />
           <ellipse cx="132" cy="138" rx="5" ry="3" transform="rotate(-15 132 138)" fill="#fbcfe8" />
+        </g>
+      );
+
+    case 'ilk_damla':
+      return (
+        <g>
+          <path
+            d="M 100 44 C 122 80, 140 104, 140 124 A 40 40 0 1 1 60 124 C 60 104, 78 80, 100 44 Z"
+            fill="#14b8a6"
+            stroke="#ccfbf1"
+            strokeWidth="3"
+          />
+          <path d="M 88 112 C 88 128, 96 138, 104 142" fill="none" stroke="#99f6e4" strokeWidth="5" strokeLinecap="round" opacity="0.7" />
+        </g>
+      );
+
+    case 'kok_saldi':
+      return (
+        <g>
+          <path d="M 100 130 L 100 72" stroke="url(#metalGold)" strokeWidth="7" strokeLinecap="round" />
+          <path d="M 100 96 C 72 90, 58 68, 66 56 C 84 62, 98 76, 100 96 Z" fill="#84cc16" stroke="#ecfccb" strokeWidth="2.5" />
+          <path d="M 100 84 C 128 78, 142 56, 134 44 C 116 50, 102 64, 100 84 Z" fill="#a3e635" stroke="#ecfccb" strokeWidth="2.5" />
+          <path d="M 60 142 Q 100 122 140 142" fill="none" stroke="#fde68a" strokeWidth="5" strokeLinecap="round" />
+        </g>
+      );
+
+    case 'kendi_ritminde':
+    case 'dort_mevsim_90':
+    case 'dort_mevsim_180':
+    case 'dort_mevsim_270':
+      return (
+        <g>
+          <circle cx="100" cy="100" r="46" fill="none" stroke="url(#metalGold)" strokeWidth="5" opacity="0.88" />
+          <path d="M 100 140 L 100 74" stroke="#78350f" strokeWidth="8" strokeLinecap="round" />
+          <circle cx="76" cy="86" r="22" fill={badgeId === 'dort_mevsim_270' ? '#ea580c' : badgeId === 'dort_mevsim_180' ? '#eab308' : '#22c55e'} opacity="0.92" />
+          <circle cx="124" cy="86" r="22" fill={badgeId === 'dort_mevsim_270' ? '#f97316' : badgeId === 'dort_mevsim_180' ? '#f59e0b' : '#16a34a'} opacity="0.92" />
+          <circle cx="100" cy="68" r="24" fill={badgeId === 'dort_mevsim_270' ? '#fb923c' : badgeId === 'dort_mevsim_180' ? '#fde047' : '#86efac'} />
+        </g>
+      );
+
+    case 'topragin_dostu':
+      return (
+        <g>
+          <circle cx="100" cy="100" r="54" fill="none" stroke="#facc15" strokeWidth="4" strokeDasharray="8 6" opacity="0.9" />
+          <path d="M 90 146 L 100 92 L 110 146 Z" fill="#5b3a29" />
+          <circle cx="68" cy="92" r="24" fill="#15803d" />
+          <circle cx="132" cy="92" r="24" fill="#15803d" />
+          <circle cx="100" cy="70" r="32" fill="#22c55e" stroke="#fef08a" strokeWidth="2.5" />
+          <polygon points="100,48 104,58 114,58 106,64 109,74 100,68 91,74 94,64 86,58 96,58" fill="#fef08a" />
+        </g>
+      );
+
+    case 'haftanin_ritmi':
+      return (
+        <g>
+          <circle cx="100" cy="100" r="46" fill="#0f2942" stroke="url(#metalGold)" strokeWidth="6" />
+          <circle cx="100" cy="100" r="33" fill="none" stroke="#fbbf24" strokeWidth="2.5" strokeDasharray="24 8" />
+          <path d="M 74 108 L 90 92 L 104 104 L 128 76" fill="none" stroke="#fef08a" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="74" cy="108" r="6" fill="#38bdf8" stroke="#fff" strokeWidth="1.5" />
+          <circle cx="104" cy="104" r="6" fill="#f59e0b" stroke="#fff" strokeWidth="1.5" />
+          <circle cx="128" cy="76" r="7" fill="#fef08a" stroke="#b45309" strokeWidth="2" />
         </g>
       );
 

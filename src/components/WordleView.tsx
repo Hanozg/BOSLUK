@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BellRing,
   Check,
@@ -143,6 +143,7 @@ interface WordleViewProps {
   authBusy?: boolean;
   onOpenReminders?: () => void;
   remindersEnabled?: boolean;
+  onGameFinished?: (won: boolean) => void;
 }
 
 export const WordleView: React.FC<WordleViewProps> = ({
@@ -152,7 +153,10 @@ export const WordleView: React.FC<WordleViewProps> = ({
   authBusy = false,
   onOpenReminders,
   remindersEnabled = false,
+  onGameFinished,
 }) => {
+  const onGameFinishedRef = useRef(onGameFinished);
+  onGameFinishedRef.current = onGameFinished;
   const todayIso = useMemo(() => getTodayIso(), []);
   const dailyPuzzle = useMemo(() => getDailyWordForDate(todayIso), [todayIso]);
 
@@ -353,6 +357,7 @@ export const WordleView: React.FC<WordleViewProps> = ({
 
     if (isWin || isLoss) {
       void syncMyScoreToCloud(updated);
+      onGameFinishedRef.current?.(isWin);
     }
   }, [
     activeGuesses,

@@ -9,11 +9,13 @@ import {
   Shield,
   ShieldCheck,
   Trash2,
+  TreePine,
   UserMinus,
   UserPlus,
   X,
 } from 'lucide-react';
 import { CATEGORIES, CATEGORY_MAP } from '../data/staticCatalog';
+import { GROVE_SPECIES_MAP } from '../data/groveCatalog';
 import { subscribeCommunityPresence } from '../services/communityChat';
 import {
   deleteContentSubmission,
@@ -34,11 +36,16 @@ import {
 import {
   BLUEPRINT_LIMITS,
   type ActivityCard,
+  type CampfireQuestionRecord,
   type CategoryName,
   type CommunityPresenceRecord,
   type ContentSubmissionRecord,
+  type DailyGuessQuestionRecord,
   type DurationFilter,
   type EffectiveRole,
+  type GrovePublicRecord,
+  type RadioSettingsData,
+  type RadioTrackRecord,
   type SavedCardRecord,
   type StaffRoleRecord,
   type StaffRoleType,
@@ -46,6 +53,8 @@ import {
   type UserProfileData,
 } from '../types/bosluk';
 import { FlipCard } from './FlipCard';
+import { RadioAdminSection } from './RadioAdminSection';
+import { RitualsAdminSection } from './RitualsAdminSection';
 
 interface SubmissionsViewProps {
   authUser: User | null;
@@ -54,15 +63,34 @@ interface SubmissionsViewProps {
   approvedSubmissions: ContentSubmissionRecord[];
   savedCards: Record<string, SavedCardRecord>;
   initialCategory?: CategoryName;
-  initialView?: 'feed' | 'submit' | 'moderate' | 'roles';
+  initialView?: 'feed' | 'submit' | 'moderate' | 'roles' | 'radio' | 'tema' | 'rituals';
   onSignIn: () => Promise<void>;
   authBusy: boolean;
   onToggleFavorite: (card: ActivityCard) => void;
   onCompleteCard: (card: ActivityCard) => void;
   onNotify: (msg: string) => void;
+  radioSettings: RadioSettingsData;
+  radioTracks: RadioTrackRecord[];
+  onToggleRadioEnabled: (enabled: boolean) => Promise<void>;
+  onSelectActiveRadioTrack: (trackId: string) => Promise<void>;
+  onAddRadioTrack: (payload: {
+    title: string;
+    audioUrl: string;
+    storagePath: string;
+  }) => Promise<void>;
+  onReorderRadioTracks: (orderedTracks: RadioTrackRecord[]) => Promise<void>;
+  onDeleteRadioTrack: (trackId: string, storagePath?: string) => Promise<void>;
+  publicGrove?: GrovePublicRecord[];
+  onAdminUpdateTemaClaim?: (params: {
+    targetUid: string;
+    status: 'pending' | 'donated';
+    note: string;
+  }) => Promise<void>;
+  campfireQuestions?: CampfireQuestionRecord[];
+  dailyGuessQuestions?: DailyGuessQuestionRecord[];
 }
 
-type InnerTab = 'feed' | 'submit' | 'moderate' | 'roles';
+type InnerTab = 'feed' | 'submit' | 'moderate' | 'roles' | 'radio' | 'tema' | 'rituals';
 
 const TYPE_META: Record<SubmissionType, { label: string; desc: string }> = {
   hidden_gem: {
@@ -99,6 +127,17 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
   onToggleFavorite,
   onCompleteCard,
   onNotify,
+  radioSettings,
+  radioTracks,
+  onToggleRadioEnabled,
+  onSelectActiveRadioTrack,
+  onAddRadioTrack,
+  onReorderRadioTracks,
+  onDeleteRadioTrack,
+  publicGrove = [],
+  onAdminUpdateTemaClaim,
+  campfireQuestions = [],
+  dailyGuessQuestions = [],
 }) => {
   const canMod = canModerateRole(effectiveRole);
   const canViewRoles = canViewStaffListRole(effectiveRole);
@@ -145,6 +184,20 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
   const [manualUid, setManualUid] = useState('');
   const [manualName, setManualName] = useState('');
   const [manualRole, setManualRole] = useState<StaffRoleType>('mod');
+  const [temaNotes, setTemaNotes] = useState<Record<string, string>>({});
+  const [temaBusyUid, setTemaBusyUid] = useState<string | null>(null);
+
+  const temaQueue = useMemo(
+    () =>
+      publicGrove.filter(
+        (item) => item.temaClaimStatus === 'pending' || item.temaClaimStatus === 'donated'
+      ),
+    [publicGrove]
+  );
+  const pendingTemaCount = useMemo(
+    () => publicGrove.filter((item) => item.temaClaimStatus === 'pending').length,
+    [publicGrove]
+  );
 
   useEffect(() => {
     setCategory(initialCategory);
@@ -379,7 +432,20 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
                   },
                 ]
               : []),
-            ...(canViewRoles ? [{ id: 'roles' as const, label: 'Yetkiler' }] : []),
+            ...(canViewRoles
+              ? [
+                  { id: 'roles' as const, label: 'Yetkiler' },
+                  { id: 'radio' as const, label: 'Müzik / Radyo' },
+                  { id: 'rituals' as const, label: 'Ritüel & Sorular' },
+                  {
+                    id: 'tema' as const,
+                    label:
+                      pendingTemaCount > 0
+                        ? `TEMA Talepleri (${pendingTemaCount})`
+                        : 'TEMA Talepleri',
+                  },
+                ]
+              : []),
           ] as { id: InnerTab; label: string }[]
         ).map((item) => {
           const active = tab === item.id;
@@ -1342,6 +1408,144 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
             </section>
           )}
         </div>
+      )}
+
+      {/* TAB 5: ADMIN-ONLY MUSIC / LO-FI RADIO MANAGEMENT */}
+      {tab === 'radio' && canViewRoles && (
+        <RadioAdminSection
+          settings={radioSettings}
+          tracks={radioTracks}
+          onToggleEnabled={onToggleRadioEnabled}
+          onSelectActiveTrack={onSelectActiveRadioTrack}
+          onAddTrack={onAddRadioTrack}
+          onReorderTracks={onReorderRadioTracks}
+          onDeleteTrack={onDeleteRadioTrack}
+        />
+      )}
+
+      {/* TAB 5B: ADMIN-ONLY RITUAL & DAILY GUESS QUESTIONS */}
+      {tab === 'rituals' && canViewRoles && authUser && (
+        <RitualsAdminSection
+          adminUid={authUser.uid}
+          campfireQuestions={campfireQuestions}
+          dailyGuessQuestions={dailyGuessQuestions}
+          onNotify={onNotify}
+        />
+      )}
+
+      {/* TAB 6: ADMIN-ONLY TEMA VAKFI SAPLING CLAIM QUEUE */}
+      {tab === 'tema' && canViewRoles && (
+        <section className="space-y-4">
+          <div className="space-y-1">
+            <h2 className="font-display text-xl font-bold inline-flex items-center gap-2">
+              <TreePine className="w-5 h-5" style={{ color: 'var(--accent)' }} />
+              <span>TEMA Vakfı Fidan Bağış Talepleri</span>
+            </h2>
+            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+              365 gün ve %100 büyüme şartını tamamlayıp fidan talebi oluşturan kullanıcılar burada
+              listelenir. Bağış tamamlandığında sertifika bilgisini ekleyip onaylayabilirsin.
+            </p>
+          </div>
+
+          {temaQueue.length === 0 ? (
+            <div
+              className="rounded-2xl border p-8 text-center space-y-2"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+              }}
+            >
+              <p className="font-display text-base font-bold">Bekleyen fidan talebi yok</p>
+              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                Bir kullanıcı 1 yıllık yolculuğunu tamamladığında talebi otomatik olarak burada
+                görünür.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {temaQueue.map((item) => {
+                const sp = GROVE_SPECIES_MAP[item.speciesId];
+                const noteVal = temaNotes[item.uid] ?? item.temaClaimNote ?? '';
+                const isDonated = item.temaClaimStatus === 'donated';
+                return (
+                  <div
+                    key={item.uid}
+                    className="rounded-2xl border p-5 space-y-3"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: isDonated ? 'var(--border-hairline)' : 'var(--accent)',
+                    }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-display text-sm font-bold">
+                          {item.ownerName} · {item.nickname || sp.name}
+                        </p>
+                        <p className="text-xs font-mono-num" style={{ color: 'var(--text-muted)' }}>
+                          {sp.name} · %{item.progressPercent} · {item.totalXp} XP · {item.streakDays} gün seri
+                        </p>
+                      </div>
+                      <span
+                        className="text-xs font-semibold px-2.5 py-1 rounded-lg"
+                        style={{
+                          backgroundColor: isDonated ? 'var(--accent)' : 'var(--accent-soft)',
+                          color: isDonated ? 'var(--accent-contrast)' : 'var(--accent)',
+                        }}
+                      >
+                        {isDonated ? 'Bağış Tamamlandı' : 'Onay Bekliyor'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        maxLength={240}
+                        value={noteVal}
+                        onChange={(e) =>
+                          setTemaNotes((prev) => ({ ...prev, [item.uid]: e.target.value }))
+                        }
+                        placeholder="TEMA sertifika no veya bağış notu (isteğe bağlı)"
+                        className="flex-1 min-h-[40px] px-3 py-1.5 rounded-xl border text-xs focus:outline-none"
+                        style={{
+                          backgroundColor: 'var(--bg-input)',
+                          borderColor: 'var(--border-hairline)',
+                          color: 'var(--text-primary)',
+                        }}
+                      />
+                      {onAdminUpdateTemaClaim && (
+                        <button
+                          type="button"
+                          disabled={temaBusyUid === item.uid}
+                          onClick={async () => {
+                            setTemaBusyUid(item.uid);
+                            try {
+                              await onAdminUpdateTemaClaim({
+                                targetUid: item.uid,
+                                status: 'donated',
+                                note: noteVal,
+                              });
+                              onNotify(`${item.ownerName} için TEMA bağışı onaylandı.`);
+                            } finally {
+                              setTemaBusyUid(null);
+                            }
+                          }}
+                          className="min-h-[40px] px-4 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
+                          style={{
+                            backgroundColor: 'var(--accent)',
+                            color: 'var(--accent-contrast)',
+                          }}
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>{isDonated ? 'Notu Güncelle' : 'Bağışlandı Olarak İşaretle'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
       )}
 
       {/* Flip Card Preview Modal for Approved Community Items */}

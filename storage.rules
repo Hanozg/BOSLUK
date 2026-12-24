@@ -1,0 +1,46 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwnerAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'oguzhanozgur09@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isDelegatedAdmin() {
+      return isSignedIn()
+        && firestore.exists(/databases/ai-studio-boluk-fa316c5f-162c-46d0-982b-0b9a6e2f23f2/documents/staffRoles/$(request.auth.uid))
+        && firestore.get(/databases/ai-studio-boluk-fa316c5f-162c-46d0-982b-0b9a6e2f23f2/documents/staffRoles/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isAdmin() {
+      return isOwnerAdmin() || isDelegatedAdmin();
+    }
+
+    // Site-wide Lo-Fi MP3 Radio tracks
+    match /radio-tracks/{fileName} {
+      // Public read so all visitors can listen to the radio
+      allow read: if true;
+
+      // Only admins can upload audio files (.mp3, .ogg, .m4a, etc.) up to 20 MB
+      allow create, update: if isAdmin()
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 20 * 1024 * 1024
+        && request.resource.contentType.matches('audio/.*')
+        && fileName.matches('^[a-zA-Z0-9._-]{1,120}$');
+
+      // Only admins can delete uploaded tracks
+      allow delete: if isAdmin();
+    }
+
+    // Deny all other paths by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

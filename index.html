@@ -27,14 +27,13 @@
         try {
           var valid = {
             'Orijinal Krem': false,
-            'Cyberpunk': true,
-            'Anime Sakura': false,
-            'Savaş & Çelik': true,
             'Cozy Lo-Fi': true,
-            'Aşk & Romantik': true,
-            'Gece Moru': true,
-            'Siber Mavi': true,
-            'Yılbaşı': true
+            'Yılbaşı': true,
+            'Anime Sakura': false,
+            'Eski Sahaf': true,
+            "90'lar Kaset": true,
+            'Ege Akşamı': false,
+            'Sisli Orman': true
           };
           var saved = localStorage.getItem('bosluk_active_theme_v1');
           if (!saved || !(saved in valid)) {
@@ -44,7 +43,11 @@
               if (parsed && parsed.theme in valid) saved = parsed.theme;
             }
           }
-          var theme = saved && saved in valid ? saved : 'Orijinal Krem';
+          var theme = saved && saved in valid ? saved : 'Cozy Lo-Fi';
+          if (saved && !(saved in valid)) {
+            localStorage.removeItem('bosluk_active_theme_v1');
+            localStorage.removeItem('bosluk_theme_custom_v1');
+          }
           document.documentElement.setAttribute('data-theme', theme);
           if (valid[theme]) {
             document.documentElement.classList.add('dark');

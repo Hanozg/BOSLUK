@@ -6,8 +6,10 @@ import {
   BellRing,
   Bookmark,
   Check,
+  Coffee,
   Compass,
   Dice5,
+  Droplets,
   Edit3,
   Globe,
   Grid3X3,
@@ -16,9 +18,11 @@ import {
   LogOut,
   Mail,
   Megaphone,
+  MessageSquareText,
   PlusCircle,
   RefreshCw,
   Shuffle,
+  Sprout,
   User as UserIcon,
   X,
 } from 'lucide-react';
@@ -75,7 +79,63 @@ import {
   subscribeMyStaffRole,
 } from './services/staffAndConfig';
 import {
+  addRadioTrack,
+  deleteRadioTrack,
+  reorderRadioTracks,
+  saveRadioSettings,
+  subscribeRadioSettings,
+  subscribeRadioTracks,
+} from './services/radioService';
+import {
+  GROVE_SPECIES_MAP,
+  GROVE_WATER_BASE_XP,
+  getGroveProgressPercent,
+  getTreeXpMultiplier,
+} from './data/groveCatalog';
+import {
+  adminUpdateTemaClaimStatus,
+  computeNextGroveState,
+  loadGuestGroveTree,
+  persistGroveProgress,
+  plantGroveTree,
+  requestTemaSaplingClaim,
+  saveGuestGroveTree,
+  subscribeMyGroveTree,
+  subscribePublicGrove,
+  updateGroveNickname,
+} from './services/groveService';
+import {
+  addGratitudeJarNote,
+  addGuestGratitudeJarNote,
+  awardProfileBonusXp,
+  createEmptyWeeklyChallenge,
+  deleteGratitudeJarNote,
+  deleteGuestGratitudeJarNote,
+  loadGuestCampfireAnswers,
+  loadGuestDailyGuessResult,
+  loadGuestFocusSessions,
+  loadGuestGratitudeJar,
+  loadGuestWeeklyChallenges,
+  recordFocusSession,
+  saveDailyGuessResult,
+  saveGuestCampfireAnswer,
+  saveGuestDailyGuessResult,
+  saveGuestFocusSession,
+  saveGuestWeeklyChallenge,
+  submitCampfireAnswer,
+  subscribeCampfireAnswers,
+  subscribeCampfireQuestions,
+  subscribeDailyGuessQuestions,
+  subscribeDailyGuessResult,
+  subscribeFocusSessions,
+  subscribeGratitudeJar,
+  subscribeWeeklyChallenges,
+  toggleCampfireReaction,
+  upsertWeeklyChallenge,
+} from './services/ritualsService';
+import {
   BADGE_DEFINITIONS,
+  DEFAULT_RADIO_SETTINGS,
   DEFAULT_SITE_CONFIG,
   DURATION_OPTIONS,
   SITE_CONFIG_LIMITS,
@@ -83,34 +143,55 @@ import {
   getBadgeProgress,
   type ActivityCard,
   type BadgeDefinition,
+  type CampfireAnswerRecord,
+  type CampfireQuestionRecord,
+  type CampfireReactionType,
   type CardOverrideRecord,
   type CategoryName,
   type ContentSubmissionRecord,
+  type DailyGuessQuestionRecord,
+  type DailyGuessResultRecord,
   type DurationFilter,
+  type FocusModeType,
+  type FocusSessionRecord,
+  type GratitudeJarNoteRecord,
+  type GrovePublicRecord,
+  type GroveSpeciesId,
+  type GroveTreeData,
+  type GroveXpSource,
+  type RadioSettingsData,
+  type RadioTrackRecord,
   type SavedCardRecord,
   type SiteConfigData,
   type StaffRoleType,
   type ThemeName,
   type UserProfileData,
+  type WeeklyChallengeRecord,
 } from './types/bosluk';
-import { getTodayIso } from './utils/date';
-import { applyCardCompletionProgress } from './utils/progress';
+import { getIsoWeekKey, getTodayIso } from './utils/date';
+import { applyBonusXpProgress, applyCardCompletionProgress } from './utils/progress';
 import { AboutView } from './components/AboutView';
 import { BadgeUnlockModal } from './components/BadgeUnlockModal';
 import { BadgesView } from './components/BadgesView';
+import { CampfireCard } from './components/CampfireCard';
 import { CategoryBubbleVisual } from './components/CategoryBubbleVisual';
 import { CategoryExplorer } from './components/CategoryExplorer';
 import { CommunityChatWidget } from './components/CommunityChatWidget';
 import { DailyReminderModal } from './components/DailyReminderPanel';
 import { FlipCard } from './components/FlipCard';
+import { FloatingFocusBrewBadge, useFocusBrewController } from './components/FocusBrewView';
+import { ForumView } from './components/ForumView';
+import { GamesHubView, type GameSubTab } from './components/GamesHubView';
+import { GroveTreeArtwork } from './components/GroveTreeArtwork';
+import { GroveView } from './components/GroveView';
 import { JournalMonogram } from './components/JournalMonogram';
 import { JournalView } from './components/JournalView';
+import { LoFiRadioBar, useLoFiRadioController } from './components/LoFiRadioPlayer';
 import { ProfileView } from './components/ProfileView';
 import { SnowfallOverlay } from './components/SnowfallOverlay';
 import { SubmissionsView } from './components/SubmissionsView';
-import { WordleView } from './components/WordleView';
 
-type AppTab = 'explore' | 'journal' | 'wordle' | 'badges' | 'requests' | 'profile' | 'about';
+type AppTab = 'explore' | 'games' | 'grove' | 'journal' | 'forum' | 'badges' | 'requests' | 'profile' | 'about';
 
 export default function App() {
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -137,11 +218,19 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>(() => {
     if (typeof window !== 'undefined') {
       const param = new URLSearchParams(window.location.search).get('tab');
-      if (param === 'journal' || param === 'wordle' || param === 'badges' || param === 'profile' || param === 'about') {
+      if (param === 'wordle') return 'games';
+      if (param === 'games' || param === 'grove' || param === 'journal' || param === 'forum' || param === 'badges' || param === 'profile' || param === 'about') {
         return param;
       }
     }
     return 'explore';
+  });
+  const [gamesSubTab, setGamesSubTab] = useState<GameSubTab>(() => {
+    if (typeof window !== 'undefined') {
+      const param = new URLSearchParams(window.location.search).get('tab');
+      if (param === 'wordle') return 'wordle';
+    }
+    return 'focus';
   });
   const [profileSubTab, setProfileSubTab] = useState<'overview' | 'collection' | 'settings'>('overview');
   const [selectedCategory, setSelectedCategory] = useState<CategoryName | null>(null);
@@ -170,7 +259,45 @@ export default function App() {
   const [approvedSubmissions, setApprovedSubmissions] = useState<ContentSubmissionRecord[]>([]);
   const [pendingModCount, setPendingModCount] = useState(0);
   const [requestsInitCategory, setRequestsInitCategory] = useState<CategoryName>('Kitap');
-  const [requestsInitView, setRequestsInitView] = useState<'feed' | 'submit' | 'moderate' | 'roles'>('feed');
+  const [requestsInitView, setRequestsInitView] = useState<'feed' | 'submit' | 'moderate' | 'roles' | 'radio' | 'tema' | 'rituals'>('feed');
+
+  // Global Site-Wide Audio-Only MP3 Lo-Fi Radio State (synced live via onSnapshot)
+  const [radioSettings, setRadioSettings] = useState<RadioSettingsData>(() => ({
+    ...DEFAULT_RADIO_SETTINGS,
+  }));
+  const [radioTracks, setRadioTracks] = useState<RadioTrackRecord[]>([]);
+
+  // Boşluk Korusu (1-Year Personal Tree Mini-Game) State
+  const [groveTree, setGroveTree] = useState<GroveTreeData | null>(() => loadGuestGroveTree());
+  const [publicGrove, setPublicGrove] = useState<GrovePublicRecord[]>([]);
+  const [groveBusy, setGroveBusy] = useState(false);
+  const groveTreeRef = useRef<GroveTreeData | null>(groveTree);
+  groveTreeRef.current = groveTree;
+  const journalAwardedDatesRef = useRef<Set<string>>(new Set());
+
+  // 6 Mini-Games & Daily Rituals State
+  const todayIsoKey = getTodayIso();
+  const currentWeekKey = getIsoWeekKey();
+  const [focusSessions, setFocusSessions] = useState<FocusSessionRecord[]>(() => loadGuestFocusSessions());
+  const [dailyGuessQuestions, setDailyGuessQuestions] = useState<DailyGuessQuestionRecord[]>([]);
+  const [todayGuessResult, setTodayGuessResult] = useState<DailyGuessResultRecord | null>(() =>
+    loadGuestDailyGuessResult(todayIsoKey)
+  );
+  const [jarNotes, setJarNotes] = useState<GratitudeJarNoteRecord[]>(() => loadGuestGratitudeJar());
+  const [weeklyChallengesMap, setWeeklyChallengesMap] = useState<Record<string, WeeklyChallengeRecord>>(() =>
+    loadGuestWeeklyChallenges()
+  );
+  const [campfireQuestions, setCampfireQuestions] = useState<CampfireQuestionRecord[]>([]);
+  const [campfireAnswers, setCampfireAnswers] = useState<CampfireAnswerRecord[]>(() =>
+    loadGuestCampfireAnswers(todayIsoKey)
+  );
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+  const weeklyChallengesRef = useRef(weeklyChallengesMap);
+  weeklyChallengesRef.current = weeklyChallengesMap;
+  const currentWeeklyChallenge =
+    weeklyChallengesMap[currentWeekKey] || createEmptyWeeklyChallenge(currentWeekKey);
+  const weeklyBonusCount = Object.values(weeklyChallengesMap).filter((w) => w.bonusClaimed).length;
 
   // Inline Forum-Style Global Edit State (visible strictly to mod / admin / owner)
   const [editMode, setEditMode] = useState(false);
@@ -190,11 +317,50 @@ export default function App() {
     setToast(msg);
   }, []);
 
+  // Single root HTML5 <audio> engine shared across desktop rail and mobile floating bar
+  const radio = useLoFiRadioController(radioSettings, radioTracks, showToast);
+
   useEffect(() => {
     if (!toast) return;
     const id = window.setTimeout(() => setToast(null), 4200);
     return () => window.clearTimeout(id);
   }, [toast]);
+
+  // Public daily prompt & 3-clue question listeners (safe for guests & members)
+  useEffect(() => {
+    const unsubCampQ = subscribeCampfireQuestions(setCampfireQuestions);
+    const unsubGuessQ = subscribeDailyGuessQuestions(setDailyGuessQuestions);
+    const unsubCampA = subscribeCampfireAnswers(todayIsoKey, (remote) => {
+      setCampfireAnswers(remote);
+    });
+    return () => {
+      unsubCampQ();
+      unsubGuessQ();
+      unsubCampA();
+    };
+  }, [todayIsoKey]);
+
+  // Per-user ritual listeners (Firestore for signed-in users, localStorage for guests)
+  useEffect(() => {
+    if (!authUser) {
+      setFocusSessions(loadGuestFocusSessions());
+      setTodayGuessResult(loadGuestDailyGuessResult(todayIsoKey));
+      setJarNotes(loadGuestGratitudeJar());
+      setWeeklyChallengesMap(loadGuestWeeklyChallenges());
+      return;
+    }
+    const uid = authUser.uid;
+    const unsubFocus = subscribeFocusSessions(uid, setFocusSessions);
+    const unsubGuess = subscribeDailyGuessResult(uid, todayIsoKey, setTodayGuessResult);
+    const unsubJar = subscribeGratitudeJar(uid, setJarNotes);
+    const unsubWeekly = subscribeWeeklyChallenges(uid, setWeeklyChallengesMap);
+    return () => {
+      unsubFocus();
+      unsubGuess();
+      unsubJar();
+      unsubWeekly();
+    };
+  }, [authUser, todayIsoKey]);
 
   // Apply active theme to <html> without marking untouched visitors as custom-theme users
   useEffect(() => {
@@ -216,13 +382,28 @@ export default function App() {
     });
     const unsubApproved = subscribeApprovedSubmissions(setApprovedSubmissions);
     const unsubOverrides = subscribeCardOverrides(setCardOverrides);
+    const unsubRadioSettings = subscribeRadioSettings(setRadioSettings);
+    const unsubRadioTracks = subscribeRadioTracks(setRadioTracks);
+    const unsubPublicGrove = subscribePublicGrove(setPublicGrove);
     return () => {
       unsubConfig();
       unsubApproved();
       unsubOverrides();
+      unsubRadioSettings();
+      unsubRadioTracks();
+      unsubPublicGrove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Subscribe to signed-in user's private Boşluk Korusu tree (or guest localStorage tree)
+  useEffect(() => {
+    if (!authUser) {
+      setGroveTree(loadGuestGroveTree());
+      return;
+    }
+    return subscribeMyGroveTree(authUser.uid, setGroveTree);
+  }, [authUser]);
 
   // Sync guests and users who have NOT saved a custom theme whenever global defaultTheme updates
   useEffect(() => {
@@ -369,6 +550,111 @@ export default function App() {
     }
   };
 
+  const handleToggleRadioEnabled = async (enabled: boolean) => {
+    if (!authUser || !isSiteAdmin) {
+      showToast('Radyo ayarlarını yalnızca adminler değiştirebilir.');
+      return;
+    }
+    try {
+      await saveRadioSettings({
+        enabled,
+        activeTrackId: radioSettings.activeTrackId || radioTracks[0]?.trackId || '',
+        actorUid: authUser.uid,
+        actorName: profile.username || authUser.displayName || getRoleLabel(effectiveRole),
+      });
+      showToast(enabled ? 'Lo-Fi Radyo tüm site için açıldı.' : 'Lo-Fi Radyo kapatıldı.');
+    } catch {
+      showToast('Radyo durumu kaydedilemedi. Yetkini kontrol et.');
+    }
+  };
+
+  const handleSelectActiveRadioTrack = async (trackId: string) => {
+    if (!authUser || !isSiteAdmin) {
+      showToast('Aktif parçayı yalnızca adminler seçebilir.');
+      return;
+    }
+    try {
+      await saveRadioSettings({
+        enabled: radioSettings.enabled,
+        activeTrackId: trackId,
+        actorUid: authUser.uid,
+        actorName: profile.username || authUser.displayName || getRoleLabel(effectiveRole),
+      });
+      showToast('Aktif Lo-Fi radyo parçası güncellendi.');
+    } catch {
+      showToast('Aktif parça kaydedilemedi. Yetkini kontrol et.');
+    }
+  };
+
+  const handleAddRadioTrack = async (payload: {
+    title: string;
+    audioUrl: string;
+    storagePath: string;
+  }) => {
+    if (!authUser || !isSiteAdmin) {
+      showToast('Parça ekleme yetkisi yalnızca adminlere aittir.');
+      return;
+    }
+    const maxOrder = radioTracks.reduce((max, t) => Math.max(max, t.order), -1);
+    const actorName = profile.username || authUser.displayName || getRoleLabel(effectiveRole);
+    const newId = await addRadioTrack({
+      title: payload.title,
+      audioUrl: payload.audioUrl,
+      storagePath: payload.storagePath,
+      order: maxOrder + 1,
+      actorUid: authUser.uid,
+      actorName,
+    });
+    if (!radioSettings.activeTrackId || radioTracks.length === 0) {
+      await saveRadioSettings({
+        enabled: radioSettings.enabled,
+        activeTrackId: newId,
+        actorUid: authUser.uid,
+        actorName,
+      });
+    }
+    showToast(`"${payload.title}" radyo listesine eklendi.`);
+  };
+
+  const handleReorderRadioTracks = async (orderedTracks: RadioTrackRecord[]) => {
+    if (!authUser || !isSiteAdmin) {
+      showToast('Sıralama yetkisi yalnızca adminlere aittir.');
+      return;
+    }
+    try {
+      await reorderRadioTracks({
+        orderedTracks,
+        actorUid: authUser.uid,
+        actorName: profile.username || authUser.displayName || getRoleLabel(effectiveRole),
+      });
+      showToast('Çalma listesi sıralaması güncellendi.');
+    } catch {
+      showToast('Sıralama kaydedilemedi. Yetkini kontrol et.');
+    }
+  };
+
+  const handleDeleteRadioTrack = async (trackId: string, storagePath?: string) => {
+    if (!authUser || !isSiteAdmin) {
+      showToast('Parça silme yetkisi yalnızca adminlere aittir.');
+      return;
+    }
+    try {
+      await deleteRadioTrack(trackId, storagePath);
+      if (radioSettings.activeTrackId === trackId) {
+        const nextTrack = radioTracks.find((t) => t.trackId !== trackId);
+        await saveRadioSettings({
+          enabled: radioSettings.enabled,
+          activeTrackId: nextTrack?.trackId || '',
+          actorUid: authUser.uid,
+          actorName: profile.username || authUser.displayName || getRoleLabel(effectiveRole),
+        });
+      }
+      showToast('Parça radyo listesinden silindi.');
+    } catch {
+      showToast('Parça silinemedi. Yetkini kontrol et.');
+    }
+  };
+
   const communityActivityCards = approvedSubmissions.map(submissionToActivityCard);
 
   // Pre-warm live web cover pools silently in background & run daily growing library sync once per day
@@ -407,7 +693,12 @@ export default function App() {
     const onSwMessage = (event: MessageEvent) => {
       const data = event.data as { type?: string; tab?: string } | null;
       if (data?.type === 'BOSLUK_OPEN_TAB' && (data.tab === 'wordle' || data.tab === 'explore')) {
-        setActiveTab(data.tab);
+        if (data.tab === 'wordle') {
+          setGamesSubTab('wordle');
+          setActiveTab('games');
+        } else {
+          setActiveTab('explore');
+        }
         setSelectedCategory(null);
       }
     };
@@ -435,7 +726,12 @@ export default function App() {
         body: msg.body,
         tab: msg.tab,
         onOpenTab: (tab) => {
-          setActiveTab(tab);
+          if (tab === 'wordle') {
+            setGamesSubTab('wordle');
+            setActiveTab('games');
+          } else {
+            setActiveTab('explore');
+          }
           setSelectedCategory(null);
         },
       }).then((res) => {
@@ -763,6 +1059,15 @@ export default function App() {
       } else {
         showToast(`+${outcome.xpEarned} XP kazandın · ${card.title} tamamlandı.`);
       }
+
+      // Feed Boşluk Korusu tree with matching category XP multiplier
+      const treeSource: GroveXpSource = card.duration === 'Tüm Gün!' ? 'calm' : card.category;
+      void grantTreeXp(treeSource, 10, `${card.category} kartı tamamlandı`);
+
+      // Track weekly challenge goal for Kitap or Dizi card completion
+      if (card.category === 'Kitap' || card.category === 'Dizi') {
+        void bumpWeeklyGoal('cardsDone');
+      }
     } catch {
       if (generation === authGenerationRef.current &&
           auth.currentUser?.uid === authUser?.uid) {
@@ -773,6 +1078,442 @@ export default function App() {
       setBusyAction(false);
     }
   };
+
+  // Central Boşluk Korusu XP & badge checker
+  const grantTreeXp = useCallback(
+    async (source: GroveXpSource, baseXp: number, label: string, silentIfMissing = true) => {
+      const current = groveTreeRef.current;
+      if (!current) {
+        if (!silentIfMissing) {
+          showToast('Önce Koruluk sekmesinden ilk tohumunu ek.');
+        }
+        return;
+      }
+
+      const prevUnlocked = new Set(
+        BADGE_DEFINITIONS.filter((b) => getBadgeProgress(b, profile, savedCards, current).unlocked).map(
+          (b) => b.id
+        )
+      );
+
+      const res = computeNextGroveState({ current, source, baseXp, label });
+      if (res.alreadyWateredToday) {
+        showToast('Ağacın bugün zaten sulandı.');
+        return;
+      }
+
+      setGroveTree(res.next);
+      groveTreeRef.current = res.next;
+
+      try {
+        if (authUser) {
+          await persistGroveProgress({
+            uid: authUser.uid,
+            ownerName: profile.username || authUser.displayName || 'Koruluk Dostu',
+            next: res.next,
+          });
+        } else {
+          saveGuestGroveTree(res.next);
+        }
+
+        const spName = GROVE_SPECIES_MAP[res.next.speciesId].name;
+        const treeLabel = res.next.nickname || `${spName}'n`;
+        const multText = res.multiplier > 1 ? ` (${res.multiplier}×)` : '';
+        const newBadges = BADGE_DEFINITIONS.filter(
+          (b) => !prevUnlocked.has(b.id) && getBadgeProgress(b, profile, savedCards, res.next).unlocked
+        );
+        if (newBadges.length > 0) {
+          setUnlockedBadges((prev) => [...prev, ...newBadges]);
+          showToast(
+            `${label} · ${treeLabel} +${res.xpEarned} XP büyüdü${multText}! Yeni rozet: ${newBadges.map((b) => b.name).join(', ')}`
+          );
+        } else if (source === 'water') {
+          showToast(`${treeLabel} sulandı · +${res.xpEarned} XP büyüdü${multText}!`);
+        } else {
+          showToast(`${label} · ${treeLabel} +${res.xpEarned} XP büyüdü${multText}!`);
+        }
+      } catch {
+        setGroveTree(current);
+        groveTreeRef.current = current;
+        showToast('Ağaç ilerlemesi kaydedilemedi. Lütfen tekrar dene.');
+      }
+    },
+    [authUser, profile, savedCards, showToast]
+  );
+
+  const handlePlantTree = async (speciesId: GroveSpeciesId, nickname: string) => {
+    setGroveBusy(true);
+    try {
+      if (authUser) {
+        const planted = await plantGroveTree({
+          uid: authUser.uid,
+          ownerName: profile.username || authUser.displayName || 'Koruluk Dostu',
+          speciesId,
+          nickname,
+        });
+        setGroveTree(planted);
+        groveTreeRef.current = planted;
+      } else {
+        const planted: GroveTreeData = {
+          speciesId,
+          nickname: nickname.trim(),
+          plantedAtMs: Date.now(),
+          totalXp: 0,
+          stage: 1,
+          lastWateredDate: '',
+          streakDays: 0,
+          bonusTaskCount: 0,
+          status: 'active',
+          temaEligible: false,
+          temaClaimStatus: 'none',
+          logs: [
+            {
+              date: getTodayIso(),
+              source: 'plant',
+              xp: 0,
+              message: nickname.trim()
+                ? `"${nickname.trim()}" toprağa emanet edildi.`
+                : 'İlk tohum toprağa emanet edildi.',
+            },
+          ],
+          updatedAtMs: Date.now(),
+        };
+        saveGuestGroveTree(planted);
+        setGroveTree(planted);
+        groveTreeRef.current = planted;
+      }
+      showToast(`${GROVE_SPECIES_MAP[speciesId].name} tohumun toprağa emanet edildi!`);
+    } catch {
+      showToast('Tohum ekilemedi. Lütfen tekrar dene.');
+    } finally {
+      setGroveBusy(false);
+    }
+  };
+
+  const handleWaterTree = async () => {
+    if (groveBusy) return;
+    setGroveBusy(true);
+    try {
+      await grantTreeXp('water', GROVE_WATER_BASE_XP, 'Günlük sulama', false);
+    } finally {
+      setGroveBusy(false);
+    }
+  };
+
+  const handleRenameTree = async (nickname: string) => {
+    const current = groveTreeRef.current;
+    if (!current) return;
+    setGroveBusy(true);
+    try {
+      const next = { ...current, nickname, updatedAtMs: Date.now() };
+      setGroveTree(next);
+      groveTreeRef.current = next;
+      if (authUser) {
+        await updateGroveNickname({
+          uid: authUser.uid,
+          ownerName: profile.username || authUser.displayName || 'Koruluk Dostu',
+          nickname,
+        });
+      } else {
+        saveGuestGroveTree(next);
+      }
+      showToast('Ağacının ismi güncellendi.');
+    } catch {
+      setGroveTree(current);
+      groveTreeRef.current = current;
+      showToast('İsim güncellenemedi.');
+    } finally {
+      setGroveBusy(false);
+    }
+  };
+
+  const handleRequestTemaClaim = async () => {
+    const current = groveTreeRef.current;
+    if (!current || !authUser) return;
+    setGroveBusy(true);
+    try {
+      await requestTemaSaplingClaim({ uid: authUser.uid, current });
+      setGroveTree({ ...current, temaEligible: true, temaClaimStatus: 'pending' });
+      showToast('TEMA fidan bağışı talebin oluşturuldu! Ekibimiz en kısa sürede inceleyecek.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Fidan talebi oluşturulamadı.');
+    } finally {
+      setGroveBusy(false);
+    }
+  };
+
+  const handleAdminUpdateTemaClaim = async (params: {
+    targetUid: string;
+    status: 'pending' | 'donated';
+    note: string;
+  }) => {
+    await adminUpdateTemaClaimStatus(params);
+  };
+
+  const handleJournalSavedForGrove = useCallback(
+    (dateKey: string) => {
+      const today = getTodayIso();
+      if (journalAwardedDatesRef.current.has(`${today}:${dateKey}`)) return;
+      const alreadyLoggedToday = groveTreeRef.current?.logs.some(
+        (log) => log.date === today && log.source === 'journal'
+      );
+      if (alreadyLoggedToday) {
+        journalAwardedDatesRef.current.add(`${today}:${dateKey}`);
+        return;
+      }
+      journalAwardedDatesRef.current.add(`${today}:${dateKey}`);
+      void grantTreeXp('journal', 10, 'Günlük sayfası yazıldı');
+    },
+    [grantTreeXp]
+  );
+
+  const handleWordleFinishedForGrove = useCallback(
+    (won: boolean) => {
+      void grantTreeXp('wordle', won ? 10 : 6, won ? 'Günün Kelimesi çözüldü' : 'Günün Kelimesi oynandı');
+    },
+    [grantTreeXp]
+  );
+
+  // ==========================================
+  // Central Bonus XP & Weekly Challenge Helpers (6 Mini-Games & Rituals)
+  // ==========================================
+  const bumpWeeklyGoal = useCallback(
+    async (field: 'cardsDone' | 'jarDays' | 'focusDone') => {
+      const existing = weeklyChallengesRef.current[currentWeekKey] || createEmptyWeeklyChallenge(currentWeekKey);
+      const maxVal = field === 'jarDays' ? 7 : 100;
+      const next: WeeklyChallengeRecord = {
+        ...existing,
+        weekKey: currentWeekKey,
+        [field]: Math.min(maxVal, (existing[field] || 0) + 1),
+        updatedAtMs: Date.now(),
+      };
+      setWeeklyChallengesMap((prev) => ({ ...prev, [currentWeekKey]: next }));
+      if (authUser) {
+        try {
+          await upsertWeeklyChallenge(authUser.uid, next);
+        } catch {
+          saveGuestWeeklyChallenge(next);
+        }
+      } else {
+        saveGuestWeeklyChallenge(next);
+      }
+    },
+    [authUser, currentWeekKey]
+  );
+
+  const awardBonusXp = useCallback(
+    async (xpEarned: number, label: string, groveSource: GroveXpSource = 'calm', groveBaseXp = 8) => {
+      if (xpEarned <= 0) return;
+      const outcome = applyBonusXpProgress(profileRef.current, xpEarned);
+      setProfile(outcome.nextProfile);
+
+      if (authUser) {
+        try {
+          await awardProfileBonusXp(authUser.uid, outcome.nextProfile);
+        } catch {
+          saveGuestProfile(outcome.nextProfile);
+        }
+      } else {
+        saveGuestProfile(outcome.nextProfile);
+      }
+
+      if (outcome.leveledUp) {
+        showToast(`+${outcome.xpEarned} XP · ${label} · Seviye ${outcome.nextProfile.level} oldun!`);
+      } else {
+        showToast(`+${outcome.xpEarned} XP · ${label}`);
+      }
+
+      if (groveBaseXp > 0) {
+        void grantTreeXp(groveSource, groveBaseXp, label);
+      }
+    },
+    [authUser, grantTreeXp, showToast]
+  );
+
+  const handleCompleteFocusSession = useCallback(
+    async (params: { mode: FocusModeType; durationMinutes: number; xpEarned: number }) => {
+      if (authUser) {
+        try {
+          await recordFocusSession(authUser.uid, { ...params, dateKey: todayIsoKey });
+        } catch {
+          const fallback: FocusSessionRecord = {
+            sessionId: `foc_${Date.now()}`,
+            dateKey: todayIsoKey,
+            ...params,
+            createdAtMs: Date.now(),
+          };
+          setFocusSessions(saveGuestFocusSession(fallback));
+        }
+      } else {
+        const guestRec: FocusSessionRecord = {
+          sessionId: `foc_${Date.now()}`,
+          dateKey: todayIsoKey,
+          ...params,
+          createdAtMs: Date.now(),
+        };
+        setFocusSessions(saveGuestFocusSession(guestRec));
+      }
+      await awardBonusXp(params.xpEarned, 'Odak Modu tamamlandı', 'calm', 12);
+      await bumpWeeklyGoal('focusDone');
+    },
+    [authUser, todayIsoKey, awardBonusXp, bumpWeeklyGoal]
+  );
+
+  // Root-level persistent Focus Brew timer controller (countdown + nostalgic tick across all tabs)
+  const focusBrew = useFocusBrewController(handleCompleteFocusSession);
+
+  const handleMemoryRoundComplete = useCallback(
+    async (params: { xpEarned: number; label: string }) => {
+      await awardBonusXp(params.xpEarned, params.label, 'calm', params.xpEarned >= 20 ? 10 : 5);
+    },
+    [awardBonusXp]
+  );
+
+  const handleFinishGuessDay = useCallback(
+    async (result: Omit<DailyGuessResultRecord, 'createdAtMs'>) => {
+      const full: DailyGuessResultRecord = { ...result, createdAtMs: Date.now() };
+      setTodayGuessResult(full);
+      if (authUser) {
+        try {
+          await saveDailyGuessResult(authUser.uid, result);
+        } catch {
+          saveGuestDailyGuessResult(full);
+        }
+      } else {
+        saveGuestDailyGuessResult(full);
+      }
+      if (result.won && result.xpEarned > 0) {
+        await awardBonusXp(result.xpEarned, '3 İpucunda Bil doğru tahmin', 'calm', 10);
+      } else {
+        showToast('Bugünkü deneme kaydedildi. Yarın yeni bir eser seni bekliyor.');
+      }
+    },
+    [authUser, awardBonusXp, showToast]
+  );
+
+  const handleAddJarNote = useCallback(
+    async (text: string) => {
+      const firstToday = !jarNotes.some((n) => n.dateKey === todayIsoKey);
+      if (authUser) {
+        try {
+          await addGratitudeJarNote(authUser.uid, text, todayIsoKey);
+        } catch {
+          const res = addGuestGratitudeJarNote(text, todayIsoKey);
+          setJarNotes(res.notes);
+        }
+      } else {
+        const res = addGuestGratitudeJarNote(text, todayIsoKey);
+        setJarNotes(res.notes);
+      }
+      if (firstToday) {
+        await awardBonusXp(10, 'Mutluluk Kavanozu günlük notu', 'calm', 8);
+        await bumpWeeklyGoal('jarDays');
+      } else {
+        showToast('Notun Mutluluk Kavanozu’na eklendi.');
+      }
+    },
+    [authUser, jarNotes, todayIsoKey, awardBonusXp, bumpWeeklyGoal, showToast]
+  );
+
+  const handleDeleteJarNote = useCallback(
+    async (noteId: string) => {
+      if (authUser) {
+        try {
+          await deleteGratitudeJarNote(authUser.uid, noteId);
+        } catch {
+          setJarNotes(deleteGuestGratitudeJarNote(noteId));
+        }
+      } else {
+        setJarNotes(deleteGuestGratitudeJarNote(noteId));
+      }
+    },
+    [authUser]
+  );
+
+  const handleSubmitCampfireAnswer = useCallback(
+    async (text: string) => {
+      const uid = authUser?.uid || 'guest_local';
+      const authorName = profileRef.current.username || authUser?.displayName || 'Gezgin';
+      const optimistic: CampfireAnswerRecord = {
+        uid,
+        authorName,
+        dateKey: todayIsoKey,
+        text,
+        reactions: { tea: 0, leaf: 0, fire: 0 },
+        createdAtMs: Date.now(),
+      };
+      if (authUser) {
+        try {
+          await submitCampfireAnswer(authUser.uid, authorName, todayIsoKey, text);
+        } catch {
+          setCampfireAnswers(saveGuestCampfireAnswer(todayIsoKey, optimistic));
+        }
+      } else {
+        setCampfireAnswers(saveGuestCampfireAnswer(todayIsoKey, optimistic));
+      }
+      await awardBonusXp(10, 'Gece Lambası günlük cevabı', 'calm', 8);
+    },
+    [authUser, todayIsoKey, awardBonusXp]
+  );
+
+  const handleCampfireReact = useCallback(
+    async (targetUid: string, reaction: CampfireReactionType, delta: 1 | -1) => {
+      setCampfireAnswers((prev) =>
+        prev.map((a) =>
+          a.uid === targetUid
+            ? {
+                ...a,
+                reactions: {
+                  ...a.reactions,
+                  [reaction]: Math.max(0, (a.reactions[reaction] || 0) + delta),
+                },
+              }
+            : a
+        )
+      );
+      if (authUser) {
+        try {
+          await toggleCampfireReaction(todayIsoKey, targetUid, reaction, delta);
+        } catch {
+          // keep graceful optimistic state
+        }
+      }
+    },
+    [authUser, todayIsoKey]
+  );
+
+  const handleClaimWeeklyBonus = useCallback(async () => {
+    const existing = weeklyChallengesRef.current[currentWeekKey] || createEmptyWeeklyChallenge(currentWeekKey);
+    if (existing.bonusClaimed) return;
+    if (existing.cardsDone < 1 || existing.jarDays < 2 || existing.focusDone < 1) return;
+
+    const prevBadge = BADGE_DEFINITIONS.find((b) => b.id === 'haftanin_ritmi');
+    const wasUnlocked = prevBadge
+      ? getBadgeProgress(prevBadge, profileRef.current, savedCards, groveTreeRef.current, weeklyBonusCount).unlocked
+      : false;
+
+    const next: WeeklyChallengeRecord = {
+      ...existing,
+      bonusClaimed: true,
+      updatedAtMs: Date.now(),
+    };
+    setWeeklyChallengesMap((prev) => ({ ...prev, [currentWeekKey]: next }));
+    if (authUser) {
+      try {
+        await upsertWeeklyChallenge(authUser.uid, next);
+      } catch {
+        saveGuestWeeklyChallenge(next);
+      }
+    } else {
+      saveGuestWeeklyChallenge(next);
+    }
+
+    await awardBonusXp(50, 'Haftalık Mini Meydan Okuma tamamlandı', 'calm', 25);
+
+    if (prevBadge && !wasUnlocked) {
+      setUnlockedBadges((prev) => [...prev, prevBadge]);
+    }
+  }, [authUser, currentWeekKey, savedCards, weeklyBonusCount, awardBonusXp]);
 
   const openSurprise = (durationOverride?: DurationFilter) => {
     const dur = durationOverride ?? quickDuration;
@@ -794,9 +1535,15 @@ export default function App() {
   };
 
   const navigateTab = (
-    tab: AppTab,
+    tab: AppTab | 'wordle',
     subTab: 'overview' | 'collection' | 'settings' = 'overview'
   ) => {
+    if (tab === 'wordle') {
+      setGamesSubTab('wordle');
+      setActiveTab('games');
+      setSelectedCategory(null);
+      return;
+    }
     setActiveTab(tab);
     if (tab === 'profile') {
       setProfileSubTab(subTab);
@@ -816,7 +1563,7 @@ export default function App() {
 
   return (
     <div
-      className="relative min-h-screen flex flex-col pb-20 md:pb-0"
+      className="relative min-h-screen flex flex-col pb-32 md:pb-0"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
       {/* Full-Site Ambient Theme Backdrop Layer */}
@@ -961,6 +1708,28 @@ export default function App() {
                     },
                   },
                   {
+                    id: 'games',
+                    label: 'Oyunlar',
+                    Icon: Coffee,
+                    active: activeTab === 'games' && !chatOpen,
+                    badge: 0,
+                    onClick: () => {
+                      setChatOpen(false);
+                      navigateTab('games', 'overview');
+                    },
+                  },
+                  {
+                    id: 'grove',
+                    label: 'Koruluk',
+                    Icon: Sprout,
+                    active: activeTab === 'grove' && !chatOpen,
+                    badge: 0,
+                    onClick: () => {
+                      setChatOpen(false);
+                      navigateTab('grove', 'overview');
+                    },
+                  },
+                  {
                     id: 'journal',
                     label: 'Günlük',
                     Icon: ({ className, style: iconStyle }: { className?: string; strokeWidth?: number; style?: React.CSSProperties }) => (
@@ -976,14 +1745,14 @@ export default function App() {
                     },
                   },
                   {
-                    id: 'wordle',
-                    label: 'Kelime',
-                    Icon: Grid3X3,
-                    active: activeTab === 'wordle' && !chatOpen,
+                    id: 'forum',
+                    label: 'Forum',
+                    Icon: MessageSquareText,
+                    active: activeTab === 'forum' && !chatOpen,
                     badge: 0,
                     onClick: () => {
                       setChatOpen(false);
-                      navigateTab('wordle', 'overview');
+                      navigateTab('forum', 'overview');
                     },
                   },
                   {
@@ -1100,11 +1869,12 @@ export default function App() {
               ))}
             </nav>
 
-            {/* Primary X-Style Action Button */}
+            {/* Primary X-Style Action Button (Always ignores duration filter for true surprise) */}
             <button
               type="button"
-              onClick={() => openSurprise()}
-              title="Beni Şaşırt"
+              onClick={() => openSurprise('Fark Etmez')}
+              title="Beni Şaşırt — süreden bağımsız rastgele aktivite"
+              aria-label="Beni Şaşırt - süreden bağımsız tamamen sürpriz aktivite öner"
               className="w-full h-11 xl:h-12 rounded-full font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer transition-transform hover:-translate-y-0.5 active:translate-y-0 shadow-md"
               style={{
                 backgroundColor: 'var(--accent)',
@@ -1115,21 +1885,35 @@ export default function App() {
               <Dice5 className="w-5 h-5 shrink-0" />
               <span className="hidden xl:inline whitespace-nowrap">Beni Şaşırt</span>
             </button>
+
+            {/* Left-Rail ODAK Mini Brewing Indicator (anchored below Beni Şaşırt — zero card overlap) */}
+            {!(activeTab === 'games' && gamesSubTab === 'focus') && (
+              <FloatingFocusBrewBadge
+                controller={focusBrew}
+                variant="rail"
+                onOpenFocusTab={() => {
+                  setChatOpen(false);
+                  setGamesSubTab('focus');
+                  setActiveTab('games');
+                  setSelectedCategory(null);
+                }}
+              />
+            )}
           </div>
 
-          {/* Bottom Pinned Account Card (X-Style) */}
+          {/* Bottom Pinned Account Card (Spacious Layout Without Truncated XP) */}
           <div
-            className="pt-3 border-t flex items-center justify-center xl:justify-between gap-2.5"
+            className="pt-3 border-t flex items-center justify-center xl:justify-between gap-2"
             style={{ borderColor: 'var(--border-hairline)' }}
           >
             <button
               type="button"
               onClick={() => navigateTab('profile', 'overview')}
-              className="flex items-center gap-2.5 min-w-0 cursor-pointer text-left"
-              title={`${profile.username} · Seviye ${profile.level}`}
+              className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer text-left"
+              title={`${profile.username} · Seviye ${profile.level} · ${profile.xp} XP`}
             >
               <div
-                className="w-9 h-9 rounded-full font-display text-sm font-bold flex items-center justify-center shrink-0 border"
+                className="w-8 h-8 rounded-full font-display text-xs font-bold flex items-center justify-center shrink-0 border"
                 style={{
                   backgroundColor: 'var(--accent)',
                   color: 'var(--accent-contrast)',
@@ -1138,10 +1922,10 @@ export default function App() {
               >
                 {(profile.username || 'B').slice(0, 1).toLocaleUpperCase('tr-TR')}
               </div>
-              <div className="hidden xl:block min-w-0">
-                <p className="text-xs font-bold truncate">{profile.username}</p>
-                <p className="text-[11px] font-mono-num truncate" style={{ color: 'var(--text-muted)' }}>
-                  Sv.{profile.level} · {profile.xp}/{profile.maxXp} XP
+              <div className="hidden xl:block min-w-0 flex-1">
+                <p className="text-xs font-bold leading-tight truncate">{profile.username}</p>
+                <p className="text-[11px] font-mono-num leading-tight mt-0.5 whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>
+                  Seviye {profile.level} · {profile.xp} XP
                 </p>
               </div>
             </button>
@@ -1194,10 +1978,16 @@ export default function App() {
               <h2 className="font-display text-lg font-bold tracking-tight truncate">
                 {activeTab === 'explore'
                   ? selectedCategory || 'Keşfet'
+                  : activeTab === 'games'
+                  ? gamesSubTab === 'wordle'
+                    ? 'Dinlenme & Oyun · Kelime'
+                    : 'Dinlenme & Oyun'
+                  : activeTab === 'grove'
+                  ? 'Boşluk Korusu'
                   : activeTab === 'journal'
                   ? 'Günlük & Ajanda'
-                  : activeTab === 'wordle'
-                  ? 'Günlük Kelime'
+                  : activeTab === 'forum'
+                  ? 'Forum'
                   : activeTab === 'badges'
                   ? 'Rozetler'
                   : activeTab === 'requests'
@@ -1215,6 +2005,27 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {activeTab === 'explore' && !selectedCategory && (
+                <button
+                  type="button"
+                  disabled={syncRunning}
+                  onClick={() => void handleManualDailySync()}
+                  title={
+                    syncRunning && syncProgress
+                      ? `Taranıyor (${syncProgress.done}/${syncProgress.total})...`
+                      : `${syncMeta.totalCatalogSize} kart · Web'de yeni içerik tara`
+                  }
+                  className="h-8 px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${syncRunning ? 'animate-spin' : ''}`} />
+                  {syncRunning ? 'Taranıyor...' : "Web'de Tara"}
+                </button>
+              )}
               {canMod && activeTab === 'explore' && !selectedCategory && (
                 editMode ? (
                   <>
@@ -1293,9 +2104,9 @@ export default function App() {
           </div>
 
           {/* Main Content Container */}
-          <main className="flex-1 w-full px-4 sm:px-6 py-6 sm:py-8">
+          <main className="flex-1 w-full px-4 sm:px-6 py-4 sm:py-5">
         {activeTab === 'explore' && !selectedCategory && (
-          <div className="space-y-10">
+          <div className="space-y-5 sm:space-y-6">
             {/* Smart Daily Wordle In-App Notification Banner (shows until played or dismissed today) */}
             {!wordleToday.playedToday && reminderPrefs.lastInAppDismissedDate !== getTodayIso() && (
               <section
@@ -1482,12 +2293,11 @@ export default function App() {
               </section>
             )}
 
-            {/* Editorial Intro + Personal Progress Summary */}
-            <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
-              <div className="lg:col-span-7 space-y-3">
+            {/* Editorial Intro + Duration Quick Picker */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-end pt-1">
+              <div className="lg:col-span-7 space-y-2">
                 <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                  @{profile.username} · Seviye {profile.level} · {profile.xp}/{profile.maxXp} XP ·{' '}
-                  {profile.completedCount} tamamlanan kart
+                  Hoş geldin, @{profile.username}
                 </p>
                 {editMode ? (
                   <div className="space-y-2.5">
@@ -1516,7 +2326,7 @@ export default function App() {
                   </div>
                 ) : (
                   <>
-                    <h1 className="font-display text-3xl sm:text-5xl font-bold leading-[1.1] tracking-tight max-w-2xl">
+                    <h1 className="font-display text-3xl sm:text-4xl xl:text-5xl font-bold leading-[1.1] tracking-tight max-w-2xl">
                       {siteConfig.heroTitle}
                     </h1>
                     <p
@@ -1529,9 +2339,9 @@ export default function App() {
                 )}
               </div>
 
-              {/* Quick Surprise & Duration Panel */}
+              {/* Duration-Filtered Card Picker Panel (distinct from sidebar 'Beni Şaşırt') */}
               <div
-                className="lg:col-span-5 rounded-2xl border p-5 space-y-4"
+                className="lg:col-span-5 rounded-2xl border p-4 space-y-3"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-hairline)',
@@ -1539,12 +2349,12 @@ export default function App() {
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold">Ne kadar vaktin var?</span>
-                  <span className="font-mono-num" style={{ color: 'var(--text-muted)' }}>
-                    Seviye {profile.level} ({xpPercent}%)
+                  <span style={{ color: 'var(--text-muted)' }}>
+                    {quickDuration === 'Fark Etmez' ? 'Tüm süreler' : quickDuration}
                   </span>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {DURATION_OPTIONS.map((dur) => {
                     const active = quickDuration === dur;
                     return (
@@ -1552,7 +2362,7 @@ export default function App() {
                         key={dur}
                         type="button"
                         onClick={() => setQuickDuration(dur)}
-                        className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer whitespace-nowrap transition-colors"
+                        className="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer whitespace-nowrap transition-colors"
                         style={{
                           backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-subtle)',
                           borderColor: active ? 'var(--accent)' : 'var(--border-hairline)',
@@ -1565,18 +2375,20 @@ export default function App() {
                   })}
                 </div>
 
-                <div className="flex items-center justify-between gap-3 pt-1">
+                <div className="flex items-center justify-between gap-3 pt-0.5">
                   <button
                     type="button"
                     onClick={() => openSurprise(quickDuration)}
-                    className="min-h-[42px] px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                    className="min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
                     style={{
                       backgroundColor: 'var(--accent)',
                       color: 'var(--accent-contrast)',
                     }}
                   >
                     <Shuffle className="w-4 h-4" />
-                    Rastgele Kart Çek
+                    {quickDuration === 'Fark Etmez'
+                      ? 'Sürene Göre Kart Çek'
+                      : `${quickDuration} Öner`}
                   </button>
 
                   {authReady && !authUser && (
@@ -1584,7 +2396,7 @@ export default function App() {
                       type="button"
                       disabled={authBusy}
                       onClick={() => void handleSignIn()}
-                      className="min-h-[42px] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                      className="min-h-[40px] text-xs font-semibold cursor-pointer whitespace-nowrap"
                       style={{ color: 'var(--accent)' }}
                     >
                       Google ile Senkronize Et
@@ -1594,12 +2406,12 @@ export default function App() {
               </div>
             </section>
 
-            {/* 9 Category Discovery Grid (3x3 Balanced) */}
-            <section className="space-y-4">
+            {/* 10 Category Discovery Grid */}
+            <section className="space-y-3.5 pt-1">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-xl sm:text-2xl font-bold">Canlı Keşif Desteleri</h2>
+                <h2 className="font-display text-xl sm:text-2xl font-bold">Keşif Desteleri</h2>
                 <span className="font-mono-num text-xs" style={{ color: 'var(--text-muted)' }}>
-                  {CATEGORIES.length} kategori · Otomatik Web Güncellemesi
+                  {CATEGORIES.length} kategori
                 </span>
               </div>
 
@@ -1689,14 +2501,26 @@ export default function App() {
                         </div>
 
                         <div
-                          className="pt-3 mt-4 border-t flex items-center justify-between text-xs font-mono-num"
+                          className="pt-3 mt-4 border-t flex items-center gap-3 text-xs font-mono-num"
                           style={{
                             borderColor: 'var(--border-hairline)',
                             color: 'var(--text-muted)',
                           }}
                         >
-                          <span className="truncate">{cat.webSourceName}</span>
-                          <span className="shrink-0 ml-2">{doneInCat} tamamlandı</span>
+                          <div
+                            className="h-1.5 flex-1 rounded-full overflow-hidden"
+                            style={{ backgroundColor: 'var(--bg-subtle)' }}
+                            aria-hidden="true"
+                          >
+                            <div
+                              className="h-full rounded-full transition-all duration-500"
+                              style={{
+                                width: `${doneInCat > 0 ? Math.min(100, Math.max(8, (doneInCat / 15) * 100)) : 0}%`,
+                                backgroundColor: 'var(--accent)',
+                              }}
+                            />
+                          </div>
+                          <span className="shrink-0 whitespace-nowrap">{doneInCat} tamamlandı</span>
                         </div>
                       </div>
                     </button>
@@ -1758,6 +2582,16 @@ export default function App() {
                 Kelime Oyununu Aç
               </button>
             </section>
+
+            {/* Gece Lambası / Kamp Ateşi (Günün Sorusu) */}
+            <CampfireCard
+              dateKey={todayIsoKey}
+              currentUid={authUser?.uid ?? null}
+              adminQuestions={campfireQuestions}
+              answers={campfireAnswers}
+              onSubmitAnswer={handleSubmitCampfireAnswer}
+              onReact={handleCampfireReact}
+            />
 
             {/* Compact Daily Web Discovery & Growing Library Bar */}
             <section
@@ -1840,6 +2674,46 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'games' && (
+          <GamesHubView
+            dateKey={todayIsoKey}
+            activeSubTab={gamesSubTab}
+            onChangeSubTab={setGamesSubTab}
+            focusBrew={focusBrew}
+            recentFocusSessions={focusSessions}
+            onMemoryRoundComplete={handleMemoryRoundComplete}
+            adminGuessQuestions={dailyGuessQuestions}
+            todayGuessResult={todayGuessResult}
+            onFinishGuessDay={handleFinishGuessDay}
+            weeklyChallenge={currentWeeklyChallenge}
+            totalCompletedWeeks={weeklyBonusCount}
+            onClaimWeeklyBonus={handleClaimWeeklyBonus}
+            wordleAuthUser={authUser}
+            wordleProfile={profile}
+            onWordleSignIn={handleSignIn}
+            wordleAuthBusy={authBusy}
+            onOpenReminders={() => setReminderModalOpen(true)}
+            remindersEnabled={reminderPrefs.enabled}
+            onWordleGameFinished={handleWordleFinishedForGrove}
+          />
+        )}
+
+        {activeTab === 'grove' && (
+          <GroveView
+            tree={groveTree}
+            publicGrove={publicGrove}
+            currentUserId={authUser?.uid ?? null}
+            onPlantTree={handlePlantTree}
+            onWaterTree={handleWaterTree}
+            onRenameTree={handleRenameTree}
+            onRequestTemaClaim={handleRequestTemaClaim}
+            onOpenAbout={() => navigateTab('about', 'overview')}
+            busy={groveBusy}
+            isGuest={!authUser}
+            onSignIn={handleSignIn}
+          />
+        )}
+
         {activeTab === 'journal' && (
           <JournalView
             authUser={authUser}
@@ -1847,17 +2721,10 @@ export default function App() {
             onSignIn={handleSignIn}
             authBusy={authBusy}
             onNotify={showToast}
-          />
-        )}
-
-        {activeTab === 'wordle' && (
-          <WordleView
-            authUser={authUser}
-            profile={profile}
-            onSignIn={handleSignIn}
-            authBusy={authBusy}
-            onOpenReminders={() => setReminderModalOpen(true)}
-            remindersEnabled={reminderPrefs.enabled}
+            onEntrySaved={handleJournalSavedForGrove}
+            jarNotes={jarNotes}
+            onAddJarNote={handleAddJarNote}
+            onDeleteJarNote={handleDeleteJarNote}
           />
         )}
 
@@ -1865,6 +2732,8 @@ export default function App() {
           <BadgesView
             profile={profile}
             savedCards={savedCards}
+            groveTree={groveTree}
+            weeklyBonusCount={weeklyBonusCount}
             onJumpToCategory={jumpToCategory}
           />
         )}
@@ -1883,6 +2752,17 @@ export default function App() {
             onToggleFavorite={handleToggleFavorite}
             onCompleteCard={handleCompleteCard}
             onNotify={showToast}
+            radioSettings={radioSettings}
+            radioTracks={radioTracks}
+            onToggleRadioEnabled={handleToggleRadioEnabled}
+            onSelectActiveRadioTrack={handleSelectActiveRadioTrack}
+            onAddRadioTrack={handleAddRadioTrack}
+            onReorderRadioTracks={handleReorderRadioTracks}
+            onDeleteRadioTrack={handleDeleteRadioTrack}
+            publicGrove={publicGrove}
+            onAdminUpdateTemaClaim={handleAdminUpdateTemaClaim}
+            campfireQuestions={campfireQuestions}
+            dailyGuessQuestions={dailyGuessQuestions}
           />
         )}
 
@@ -1892,6 +2772,8 @@ export default function App() {
             profile={profile}
             activeTheme={activeTheme}
             savedCards={savedCards}
+            groveTree={groveTree}
+            weeklyBonusCount={weeklyBonusCount}
             reminderPrefs={reminderPrefs}
             onUpdateReminderPrefs={handleUpdateReminderPrefs}
             addedTodayCount={syncMeta.addedToday}
@@ -1915,6 +2797,36 @@ export default function App() {
             onOpenBadges={() => navigateTab('badges')}
             busyAction={busyAction}
             authBusy={authBusy}
+            radioSettings={radioSettings}
+            radioTracks={radioTracks}
+            onToggleRadioEnabled={handleToggleRadioEnabled}
+            onSelectActiveRadioTrack={handleSelectActiveRadioTrack}
+            onAddRadioTrack={handleAddRadioTrack}
+            onReorderRadioTracks={handleReorderRadioTracks}
+            onDeleteRadioTrack={handleDeleteRadioTrack}
+          />
+        )}
+
+        {activeTab === 'forum' && (
+          <ForumView
+            authUser={authUser}
+            isAdmin={isSiteAdmin}
+            authorName={profile.username}
+            authorLevel={profile.level}
+            authorTreeLabel={
+              groveTree
+                ? groveTree.nickname
+                  ? `${groveTree.nickname} / ${GROVE_SPECIES_MAP[groveTree.speciesId].name}`
+                  : GROVE_SPECIES_MAP[groveTree.speciesId].name
+                : ''
+            }
+            dateKey={todayIsoKey}
+            onSignIn={handleSignIn}
+            authBusy={authBusy}
+            onNotify={showToast}
+            onDailyParticipation={async (label) => {
+              await awardBonusXp(10, label, 'calm', 6);
+            }}
           />
         )}
 
@@ -1965,10 +2877,10 @@ export default function App() {
       </footer>
         </div>
 
-        {/* Desktop Right Sticky Highlights Rail (X-Style) */}
+        {/* Desktop Right Sticky Highlights Rail (Trimmed to 3 Live Cards) */}
         <aside
           aria-label="Öne Çıkanlar"
-          className="hidden lg:flex w-[276px] xl:w-[300px] shrink-0 flex-col gap-4 sticky top-0 h-screen overflow-y-auto bosluk-scroll py-4 px-4 border-l backdrop-blur-md"
+          className="hidden lg:flex w-[252px] xl:w-[272px] shrink-0 flex-col gap-4 sticky top-0 h-screen overflow-y-auto bosluk-scroll py-4 px-3.5 border-l backdrop-blur-md"
           style={{
             backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 76%, transparent)',
             borderColor: 'var(--border-hairline)',
@@ -2022,106 +2934,121 @@ export default function App() {
             </div>
           </div>
 
-          {/* Daily Wordle Quick Card */}
-          <div
-            className="rounded-2xl border p-4 space-y-2.5"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-hairline)',
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold">Günün Kelimesi</h3>
-              <span className="text-[10px] font-mono-num" style={{ color: 'var(--accent)' }}>
-                5 harf
-              </span>
-            </div>
-            <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              {wordleToday.playedToday
-                ? 'Bugünkü kelimeyi oynadın! Yarın yeni kelimeyle devam et.'
-                : 'Türkçe günlük kelime bulmacasını 6 denemede çöz ve serini koru.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => navigateTab('wordle')}
-              className="w-full min-h-[36px] rounded-full text-xs font-semibold cursor-pointer"
-              style={{
-                backgroundColor: wordleToday.playedToday ? 'var(--bg-subtle)' : '#538d4e',
-                color: wordleToday.playedToday ? 'var(--text-primary)' : '#ffffff',
-              }}
-            >
-              {wordleToday.playedToday ? 'Sıralamayı Gör' : 'Hemen Oyna'}
-            </button>
-          </div>
+          {/* Audio-Only MP3 Lo-Fi Radio Bar (Desktop Right Rail — zero overlap with Sohbet) */}
+          <LoFiRadioBar radio={radio} variant="rail" />
 
-          {/* Compact Journal / Ajanda Quick Card */}
-          <div
-            className="rounded-2xl border p-4 space-y-2.5"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-hairline)',
-            }}
-          >
-            <div className="flex items-center gap-2.5">
-              <JournalMonogram className="w-7 h-7 shrink-0" color="var(--accent)" ornate />
-              <div className="min-w-0">
-                <h3 className="font-display text-sm font-bold leading-tight">Günlük & Ajanda</h3>
-                <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-                  Temana özel dolma kalem defterin
-                </p>
+          {/* Compact Canlı Fidan Kartı Widget (Boşluk Korusu) */}
+          {(() => {
+            const todayIso = getTodayIso();
+            const activeMeta = groveTree ? GROVE_SPECIES_MAP[groveTree.speciesId] : null;
+            const pct = groveTree ? getGroveProgressPercent(groveTree.totalXp) : 0;
+            const watered = groveTree ? groveTree.lastWateredDate === todayIso : false;
+            const waterMult = groveTree ? getTreeXpMultiplier(groveTree.speciesId, 'water').multiplier : 1;
+            const waterAmt = Math.round(GROVE_WATER_BASE_XP * waterMult);
+            return (
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  setChatOpen(false);
+                  navigateTab('grove', 'overview');
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setChatOpen(false);
+                    navigateTab('grove', 'overview');
+                  }
+                }}
+                className="rounded-2xl border p-3.5 space-y-2.5 cursor-pointer transition-colors hover:border-[var(--accent)]"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-hairline)',
+                }}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className="rounded-xl border p-0.5 shrink-0"
+                    style={{
+                      backgroundColor: 'var(--bg-canvas)',
+                      borderColor: 'var(--border-hairline)',
+                    }}
+                  >
+                    <GroveTreeArtwork
+                      speciesId={groveTree?.speciesId || 'zeytin'}
+                      stage={groveTree?.stage || 1}
+                      status={groveTree?.status || 'active'}
+                      size="xs"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-display text-xs font-bold truncate">
+                        {groveTree ? groveTree.nickname || `${activeMeta?.name} Ağacım` : 'Boşluk Korusu'}
+                      </span>
+                      {groveTree && (
+                        <span className="font-mono-num text-[10px] font-semibold shrink-0" style={{ color: 'var(--accent)' }}>
+                          %{pct}
+                        </span>
+                      )}
+                    </div>
+                    {groveTree ? (
+                      <>
+                        <div
+                          className="h-1.5 rounded-full overflow-hidden"
+                          style={{ backgroundColor: 'var(--bg-subtle)' }}
+                        >
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{ width: `${pct}%`, backgroundColor: 'var(--accent)' }}
+                          />
+                        </div>
+                        <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                          {groveTree.status === 'resting'
+                            ? 'Dinleniyor · Sulayarak uyandır'
+                            : `Evre ${groveTree.stage}/5 · ${groveTree.streakDays}g seri`}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-[11px] leading-snug" style={{ color: 'var(--text-muted)' }}>
+                        İlk tohumunu ek, 1 yıl büyüt.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {groveTree ? (
+                  <button
+                    type="button"
+                    disabled={groveBusy || watered}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleWaterTree();
+                    }}
+                    className="w-full min-h-[34px] rounded-full text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    style={{
+                      backgroundColor: watered ? 'var(--bg-subtle)' : 'var(--accent)',
+                      color: watered ? 'var(--text-secondary)' : 'var(--accent-contrast)',
+                    }}
+                  >
+                    {watered ? <Check className="w-3.5 h-3.5" /> : <Droplets className="w-3.5 h-3.5" />}
+                    <span>{watered ? 'Bugün Sulandı' : `Sula (+${waterAmt} XP)`}</span>
+                  </button>
+                ) : (
+                  <div
+                    className="w-full min-h-[34px] rounded-full text-[11px] font-semibold inline-flex items-center justify-center gap-1.5"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent)',
+                    }}
+                  >
+                    <Sprout className="w-3.5 h-3.5" />
+                    <span>Tohum Ek</span>
+                  </div>
+                )}
               </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setChatOpen(false);
-                navigateTab('journal', 'overview');
-              }}
-              className="w-full min-h-[36px] rounded-full text-xs font-semibold cursor-pointer border transition-opacity hover:opacity-85"
-              style={{
-                backgroundColor: 'var(--accent-soft)',
-                borderColor: 'var(--border-strong)',
-                color: 'var(--accent)',
-              }}
-            >
-              Defterini Aç
-            </button>
-          </div>
-
-          {/* Growing Library Compact Status */}
-          <div
-            className="rounded-2xl border p-4 space-y-2"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-hairline)',
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-display text-xs font-bold">Büyüyen Kütüphane</span>
-              <span className="font-mono-num text-[11px] font-semibold" style={{ color: 'var(--accent)' }}>
-                {syncMeta.totalCatalogSize} kart
-              </span>
-            </div>
-            <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-              {syncRunning && syncProgress
-                ? `Taranıyor (${syncProgress.done}/${syncProgress.total})...`
-                : '10 kategori her gün webden yeni içeriklerle otomatik güncellenir.'}
-            </p>
-            <button
-              type="button"
-              disabled={syncRunning}
-              onClick={() => void handleManualDailySync()}
-              className="w-full min-h-[34px] rounded-full border text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: 'var(--bg-subtle)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              <RefreshCw className={`w-3 h-3 ${syncRunning ? 'animate-spin' : ''}`} />
-              {syncRunning ? 'Taranıyor...' : "Web'de Tara"}
-            </button>
-          </div>
+            );
+          })()}
         </aside>
       </div>
 
@@ -2203,11 +3130,35 @@ export default function App() {
                       },
                     },
                     {
+                      label: 'Forum',
+                      Icon: MessageSquareText,
+                      onClick: () => {
+                        setChatOpen(false);
+                        navigateTab('forum', 'overview');
+                      },
+                    },
+                    {
                       label: 'Profilim',
                       Icon: UserIcon,
                       onClick: () => {
                         setChatOpen(false);
                         navigateTab('profile', 'overview');
+                      },
+                    },
+                    {
+                      label: 'Dinlenme & Oyun',
+                      Icon: Coffee,
+                      onClick: () => {
+                        setChatOpen(false);
+                        navigateTab('games', 'overview');
+                      },
+                    },
+                    {
+                      label: 'Boşluk Korusu',
+                      Icon: Sprout,
+                      onClick: () => {
+                        setChatOpen(false);
+                        navigateTab('grove', 'overview');
                       },
                     },
                     {
@@ -2318,12 +3269,12 @@ export default function App() {
         </div>
       )}
 
-      {/* Mobile X-Style Floating Action Button ("Beni Şaşırt") */}
+      {/* Mobile X-Style Floating Action Button ("Beni Şaşırt" - always random) */}
       {!chatOpen && (
         <button
           type="button"
-          aria-label="Beni Şaşırt - Rastgele kart çek"
-          onClick={() => openSurprise()}
+          aria-label="Beni Şaşırt - Süreden bağımsız rastgele kart çek"
+          onClick={() => openSurprise('Fark Etmez')}
           className="md:hidden fixed bottom-[4.75rem] right-4 z-30 w-13 h-13 rounded-full shadow-xl flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
           style={{
             backgroundColor: 'var(--accent)',
@@ -2359,13 +3310,13 @@ export default function App() {
                 },
               },
               {
-                id: 'wordle',
-                label: 'Kelime',
-                Icon: Grid3X3,
-                active: activeTab === 'wordle' && !chatOpen,
+                id: 'games',
+                label: 'Oyunlar',
+                Icon: Coffee,
+                active: activeTab === 'games' && !chatOpen,
                 onClick: () => {
                   setChatOpen(false);
-                  navigateTab('wordle', 'overview');
+                  navigateTab('games', 'overview');
                 },
               },
               {
@@ -2513,6 +3464,25 @@ export default function App() {
           onOpenTab={(tab) => navigateTab(tab)}
           onFeedback={showToast}
           onClose={() => setReminderModalOpen(false)}
+        />
+      )}
+
+      {/* Root-Level Persistent Audio-Only HTML5 <audio> Engine (never stops across tabs) */}
+      {radio.audioElement}
+      {/* Mobile / Tablet Slim Floating Radio Bar (hidden on lg+ where rail card is shown) */}
+      <LoFiRadioBar radio={radio} variant="floating" />
+
+      {/* Cross-page Mobile Mini Brewing Indicator (desktop lives in left rail below Beni Şaşırt) */}
+      {!(activeTab === 'games' && gamesSubTab === 'focus') && (
+        <FloatingFocusBrewBadge
+          controller={focusBrew}
+          variant="mobile"
+          onOpenFocusTab={() => {
+            setChatOpen(false);
+            setGamesSubTab('focus');
+            setActiveTab('games');
+            setSelectedCategory(null);
+          }}
         />
       )}
 

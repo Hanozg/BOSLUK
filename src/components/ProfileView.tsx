@@ -16,6 +16,9 @@ import {
   BLUEPRINT_LIMITS,
   getBadgeProgress,
   type ActivityCard,
+  type GroveTreeData,
+  type RadioSettingsData,
+  type RadioTrackRecord,
   type SavedCardRecord,
   type ThemeName,
   type UserProfileData,
@@ -30,6 +33,8 @@ interface ProfileViewProps {
   profile: UserProfileData;
   activeTheme: ThemeName;
   savedCards: Record<string, SavedCardRecord>;
+  groveTree?: GroveTreeData | null;
+  weeklyBonusCount?: number;
   reminderPrefs: DailyReminderPrefs;
   onUpdateReminderPrefs: (next: DailyReminderPrefs) => void;
   addedTodayCount?: number;
@@ -50,6 +55,17 @@ interface ProfileViewProps {
   onOpenBadges: () => void;
   busyAction?: boolean;
   authBusy?: boolean;
+  radioSettings: RadioSettingsData;
+  radioTracks: RadioTrackRecord[];
+  onToggleRadioEnabled: (enabled: boolean) => Promise<void>;
+  onSelectActiveRadioTrack: (trackId: string) => Promise<void>;
+  onAddRadioTrack: (payload: {
+    title: string;
+    audioUrl: string;
+    storagePath: string;
+  }) => Promise<void>;
+  onReorderRadioTracks: (orderedTracks: RadioTrackRecord[]) => Promise<void>;
+  onDeleteRadioTrack: (trackId: string, storagePath?: string) => Promise<void>;
 }
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
@@ -57,6 +73,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   profile,
   activeTheme,
   savedCards,
+  groveTree = null,
+  weeklyBonusCount = 0,
   reminderPrefs,
   onUpdateReminderPrefs,
   addedTodayCount = 0,
@@ -77,6 +95,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onOpenBadges,
   busyAction = false,
   authBusy = false,
+  radioSettings,
+  radioTracks,
+  onToggleRadioEnabled,
+  onSelectActiveRadioTrack,
+  onAddRadioTrack,
+  onReorderRadioTracks,
+  onDeleteRadioTrack,
 }) => {
   const [subTab, setSubTab] = useState<'overview' | 'collection' | 'settings'>(initialSubTab);
   const [username, setUsername] = useState(profile.username);
@@ -95,7 +120,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const xpPercent = Math.min(100, Math.round((profile.xp / Math.max(1, profile.maxXp)) * 100));
   const unlockedCount = BADGE_DEFINITIONS.filter(
-    (b) => getBadgeProgress(b, profile, savedCards).unlocked
+    (b) => getBadgeProgress(b, profile, savedCards, groveTree, weeklyBonusCount).unlocked
   ).length;
   const savedTotalCount = Object.keys(savedCards).length;
 
@@ -213,6 +238,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           onUpdateReminderPrefs={onUpdateReminderPrefs}
           addedTodayCount={addedTodayCount}
           onOpenTab={onOpenTab}
+          radioSettings={radioSettings}
+          radioTracks={radioTracks}
+          onToggleRadioEnabled={onToggleRadioEnabled}
+          onSelectActiveRadioTrack={onSelectActiveRadioTrack}
+          onAddRadioTrack={onAddRadioTrack}
+          onReorderRadioTracks={onReorderRadioTracks}
+          onDeleteRadioTrack={onDeleteRadioTrack}
         />
       ) : subTab === 'collection' ? (
         <CollectionView
@@ -490,7 +522,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
             <div className="grid grid-cols-4 sm:grid-cols-8 gap-3">
               {BADGE_DEFINITIONS.slice(0, 8).map((badge) => {
-                const progress = getBadgeProgress(badge, profile, savedCards);
+                const progress = getBadgeProgress(badge, profile, savedCards, groveTree, weeklyBonusCount);
                 return (
                   <button
                     key={badge.id}

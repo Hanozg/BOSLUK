@@ -42,12 +42,14 @@ import {
 import {
   JOURNAL_LIMITS,
   JOURNAL_MOODS,
+  type GratitudeJarNoteRecord,
   type JournalEntryRecord,
   type JournalMood,
   type JournalWritingMode,
   type ThemeName,
 } from '../types/bosluk';
 import { FountainPenSvg } from './FountainPenSvg';
+import { GratitudeJarCard } from './GratitudeJarCard';
 import { JournalMonogram } from './JournalMonogram';
 
 interface JournalViewProps {
@@ -56,6 +58,10 @@ interface JournalViewProps {
   onSignIn: () => Promise<void>;
   authBusy?: boolean;
   onNotify?: (message: string, tone?: 'info' | 'success' | 'warning') => void;
+  onEntrySaved?: (dateKey: string, isNewEntry: boolean) => void;
+  jarNotes?: GratitudeJarNoteRecord[];
+  onAddJarNote?: (text: string) => Promise<void> | void;
+  onDeleteJarNote?: (noteId: string) => Promise<void> | void;
 }
 
 const WEEKDAY_SHORT = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
@@ -73,16 +79,14 @@ function getThemeAmbientConfig(theme: ThemeName): JournalAmbientConfig {
       return { color: '#f9a8d4', secondary: '#fbcfe8', fallDown: true, shape: 'petal' };
     case 'Yılbaşı':
       return { color: '#fffdf4', secondary: '#f5c451', fallDown: true, shape: 'dot' };
-    case 'Cyberpunk':
-      return { color: '#00f0ff', secondary: '#ff2a85', fallDown: false, shape: 'dot' };
-    case 'Siber Mavi':
-      return { color: '#7dd3fc', secondary: '#a5b4fc', fallDown: false, shape: 'dot' };
-    case 'Gece Moru':
-      return { color: '#d8b4fe', secondary: '#f0abfc', fallDown: false, shape: 'dot' };
-    case 'Savaş & Çelik':
-      return { color: '#f59e0b', secondary: '#fb923c', fallDown: false, shape: 'dot' };
-    case 'Aşk & Romantik':
-      return { color: '#fda4af', secondary: '#f5c28b', fallDown: false, shape: 'petal' };
+    case 'Eski Sahaf':
+      return { color: '#e5b974', secondary: '#a84754', fallDown: false, shape: 'dot' };
+    case "90'lar Kaset":
+      return { color: '#ec9d67', secondary: '#e8d8be', fallDown: false, shape: 'dot' };
+    case 'Ege Akşamı':
+      return { color: '#e2926e', secondary: '#8ea378', fallDown: false, shape: 'petal' };
+    case 'Sisli Orman':
+      return { color: '#e6b172', secondary: '#9bb8a7', fallDown: false, shape: 'dot' };
     case 'Cozy Lo-Fi':
       return { color: '#f4d3a1', secondary: '#d4a373', fallDown: false, shape: 'dot' };
     case 'Orijinal Krem':
@@ -140,9 +144,14 @@ export const JournalView: React.FC<JournalViewProps> = ({
   onSignIn,
   authBusy = false,
   onNotify,
+  onEntrySaved,
+  jarNotes = [],
+  onAddJarNote,
+  onDeleteJarNote,
 }) => {
   const style = useMemo(() => getJournalThemeStyle(activeTheme), [activeTheme]);
   const todayKey = useMemo(() => getTodayDateKey(), []);
+  const [journalSection, setJournalSection] = useState<'diary' | 'jar'>('diary');
 
   const ambient = useMemo(() => getThemeAmbientConfig(activeTheme), [activeTheme]);
 
@@ -153,6 +162,8 @@ export const JournalView: React.FC<JournalViewProps> = ({
   // Keep notification callback in a ref so parent re-renders never re-trigger Firestore fetches
   const onNotifyRef = useRef(onNotify);
   onNotifyRef.current = onNotify;
+  const onEntrySavedRef = useRef(onEntrySaved);
+  onEntrySavedRef.current = onEntrySaved;
   const lastSyncedDateRef = useRef<string | null>(null);
 
   // Entries store
@@ -323,6 +334,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
         });
         setIsDirty(false);
         setSaveState('saved');
+        onEntrySavedRef.current?.(targetDateKey, !hasExisting);
         if (showFeedback) {
           onNotifyRef.current?.('Günlük sayfası kaydedildi.', 'success');
         }
@@ -344,6 +356,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
         setEntries((prev) => ({ ...prev, [targetDateKey]: nextRecord }));
         setIsDirty(false);
         setSaveState('saved');
+        onEntrySavedRef.current?.(targetDateKey, !hasExisting);
         if (showFeedback) {
           onNotifyRef.current?.('Günlük sayfası kaydedildi.', 'success');
         }
@@ -835,22 +848,70 @@ export const JournalView: React.FC<JournalViewProps> = ({
           </div>
         </div>
 
-        {bookState === 'open' && (
-          <button
-            type="button"
-            onClick={handleCloseBook}
-            className="min-h-[38px] px-3.5 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-opacity hover:opacity-80"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-hairline)',
-              color: 'var(--text-primary)',
-            }}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            Defteri Kapat
-          </button>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          {onAddJarNote && (
+            <div
+              className="inline-flex items-center p-1 rounded-xl border"
+              style={{
+                backgroundColor: 'var(--bg-subtle)',
+                borderColor: 'var(--border-hairline)',
+              }}
+            >
+              {(
+                [
+                  { id: 'diary', label: 'Günlük Sayfaları' },
+                  { id: 'jar', label: `Mutluluk Kavanozu (${jarNotes.length})` },
+                ] as const
+              ).map((tab) => {
+                const active = journalSection === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setJournalSection(tab.id)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors"
+                    style={{
+                      backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
+                      color: active ? 'var(--accent)' : 'var(--text-secondary)',
+                      boxShadow: active ? 'var(--card-shadow)' : 'none',
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {journalSection === 'diary' && bookState === 'open' && (
+            <button
+              type="button"
+              onClick={handleCloseBook}
+              className="min-h-[38px] px-3.5 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-opacity hover:opacity-80"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-hairline)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              Defteri Kapat
+            </button>
+          )}
+        </div>
       </div>
+
+      {journalSection === 'jar' && onAddJarNote && (
+        <GratitudeJarCard
+          notes={jarNotes}
+          todayKey={todayKey}
+          onAddNote={onAddJarNote}
+          onDeleteNote={onDeleteJarNote}
+        />
+      )}
+
+      {journalSection === 'diary' && (
+      <>
 
       {/* Subtle guest notice */}
       {!authUser && (
@@ -1593,6 +1654,8 @@ export const JournalView: React.FC<JournalViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </section>
   );

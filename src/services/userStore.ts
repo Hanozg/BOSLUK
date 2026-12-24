@@ -58,10 +58,14 @@ export function saveCustomThemePref(isCustom: boolean): void {
   }
 }
 
-export function loadSavedTheme(fallback: ThemeName = 'Orijinal Krem'): ThemeName {
+export function loadSavedTheme(fallback: ThemeName = 'Cozy Lo-Fi'): ThemeName {
   try {
     const direct = localStorage.getItem(ACTIVE_THEME_KEY);
     if (isValidThemeName(direct)) return direct;
+    if (direct) {
+      localStorage.removeItem(ACTIVE_THEME_KEY);
+      localStorage.removeItem(CUSTOM_THEME_KEY);
+    }
     const rawGuest = localStorage.getItem(GUEST_PROFILE_KEY);
     if (rawGuest) {
       const parsed = JSON.parse(rawGuest) as Partial<UserProfileData>;
@@ -173,11 +177,26 @@ export async function ensureFirestoreUserProfile(
     const snap = await getDoc(ref);
     if (snap.exists()) {
       const data = snap.data() as Partial<UserProfileData>;
-      // Legacy accounts created before hasCustomTheme: treat Orijinal Krem as default, any other saved theme as custom
-      const resolvedCustom =
-        typeof data.hasCustomTheme === 'boolean'
-          ? data.hasCustomTheme
-          : isValidThemeName(data.theme) && data.theme !== 'Orijinal Krem';
+      const hasValidSavedTheme = isValidThemeName(data.theme);
+      // Legacy accounts created before hasCustomTheme: treat Orijinal Krem as default, any other valid saved theme as custom
+      const resolvedCustom = !hasValidSavedTheme
+        ? false
+        : typeof data.hasCustomTheme === 'boolean'
+        ? data.hasCustomTheme
+        : data.theme !== 'Orijinal Krem';
+      const resolvedTheme = hasValidSavedTheme ? (data.theme as ThemeName) : fallbackTheme;
+      // Silently migrate removed themes in Firestore so future profile/XP updates satisfy isValidTheme rules
+      if (!hasValidSavedTheme && data.theme) {
+        try {
+          await updateDoc(ref, {
+            theme: resolvedTheme,
+            hasCustomTheme: false,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (migrationErr) {
+          console.warn('Eski tema göçü atlandı:', migrationErr);
+        }
+      }
       return {
         ...createDefaultProfile(
           uid,
@@ -188,6 +207,7 @@ export async function ensureFirestoreUserProfile(
         ),
         ...data,
         uid,
+        theme: resolvedTheme,
         hasCustomTheme: resolvedCustom,
         categoryCounts: {
           ...EMPTY_CATEGORY_COUNTS,

@@ -77,3 +77,33 @@ export function applyCardCompletionProgress(
     newlyUnlockedBadges,
   };
 }
+
+export function applyBonusXpProgress(
+  profile: UserProfileData,
+  xpEarned: number
+): { nextProfile: UserProfileData; leveledUp: boolean; xpEarned: number } {
+  const safeEarned = Math.max(0, Math.min(60, Math.round(xpEarned)));
+  let nextXp = profile.xp + safeEarned;
+  let nextLevel = profile.level;
+  let nextMaxXp = profile.maxXp;
+  let leveledUp = false;
+
+  while (nextXp >= nextMaxXp && nextLevel < 999) {
+    nextXp -= nextMaxXp;
+    nextLevel += 1;
+    nextMaxXp = Math.min(1000000, Math.round(nextMaxXp * 1.5));
+    leveledUp = true;
+  }
+
+  return {
+    nextProfile: {
+      ...profile,
+      xp: Math.min(1000000, nextXp),
+      maxXp: nextMaxXp,
+      level: nextLevel,
+    },
+    leveledUp,
+    xpEarned: safeEarned,
+  };
+}
+

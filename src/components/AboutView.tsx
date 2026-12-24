@@ -4,16 +4,16 @@ import {
   CheckCheck,
   Code2,
   Coffee,
+  Coins,
   Copy,
   Feather,
-  Globe,
   Inbox,
-  Layers,
   LogIn,
   RefreshCw,
   Send,
   Sparkles,
   Trash2,
+  TreePine,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -348,6 +348,130 @@ export const AboutView: React.FC<AboutViewProps> = ({
             ))}
           </div>
         </div>
+
+        {/* Finansman — Berke Algün */}
+        <div className="relative space-y-4">
+          <div className="flex items-center justify-center gap-3">
+            <span className="h-px flex-1 max-w-[100px] opacity-40" style={{ backgroundColor: 'var(--border-strong)' }} />
+            <span
+              className="font-handwriting text-2xl sm:text-3xl font-bold inline-flex items-center gap-2"
+              style={{ color: 'var(--accent)' }}
+            >
+              <Coins className="w-4 h-4" />
+              Finansman
+            </span>
+            <span className="h-px flex-1 max-w-[100px] opacity-40" style={{ backgroundColor: 'var(--border-strong)' }} />
+          </div>
+
+          <div
+            className="rounded-2xl border p-5 flex items-start gap-4 transition-transform duration-300 hover:-translate-y-0.5 max-w-xl mx-auto"
+            style={{
+              backgroundColor: 'var(--bg-canvas)',
+              borderColor: 'var(--border-hairline)',
+            }}
+          >
+            <div
+              className="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 font-handwriting text-2xl font-bold border"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                borderColor: 'var(--border-strong)',
+                color: 'var(--accent)',
+              }}
+            >
+              BA
+            </div>
+            <div className="space-y-0.5 min-w-0">
+              <p
+                className="font-handwriting text-lg font-semibold leading-none"
+                style={{ color: 'var(--accent)' }}
+              >
+                ✧ Finansman &amp; Destekçi
+              </p>
+              <h3
+                className="font-handwriting text-3xl sm:text-4xl font-bold leading-tight"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                Berke Algün
+              </h3>
+              <p
+                className="font-handwriting text-lg leading-snug pt-0.5"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                BOŞLUK&apos;un finansmanını üstlenerek bu projenin ayakta kalmasına ve büyümesine güç veren isim.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Boşluk Korusu & TEMA Vakfı Real Sapling Conditions */}
+      <section
+        id="tema-kosullari"
+        className="rounded-3xl border p-6 sm:p-8 space-y-4"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-strong)',
+        }}
+      >
+        <div className="flex items-center gap-2.5">
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+          >
+            <TreePine className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="font-display text-lg sm:text-xl font-bold">
+              Boşluk Korusu &amp; TEMA Vakfı Fidan Bağışı Koşulları
+            </h2>
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              Katılım, takip ve bağış süreci hakkında şeffaf bilgilendirme
+            </p>
+          </div>
+        </div>
+
+        <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+          Boşluk Korusu&apos;nda her üye kendi seçtiği dijital ağacı günlük küçük alışkanlıklarla
+          1 yıl boyunca büyütebilir. Aşağıdaki koşullar sağlandığında kullanıcı adına TEMA Vakfı
+          üzerinden 1 gerçek fidan bağışı gerçekleştirilir:
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+          {[
+            {
+              title: '1. Süre & Büyüme Şartı',
+              body: 'Ağacın dikim tarihinden itibaren en az 365 gün geçmiş olması ve %100 büyüme seviyesine (3.650 XP) ulaşması gerekir.',
+            },
+            {
+              title: '2. Ceza & Kayıp Yok',
+              body: 'Ara verdiğin günlerde ağacın ölmez veya sıfırlanmaz. 3+ gün sulama yapılmazsa yalnızca dinlenme moduna geçer.',
+            },
+            {
+              title: '3. Talep & Doğrulama',
+              body: 'İki koşul tamamlandığında Koruluk ekranındaki "Fidan Talebimi Oluştur" butonu açılır ve talep yönetim ekibince incelenir.',
+            },
+            {
+              title: '4. Bağış & Sertifika',
+              body: 'Onaylanan her talep için kullanıcı adına 1 adet TEMA Vakfı fidan bağışı yapılır ve dijital sertifika/bağış notu profile işlenir. Her hesap için ilk tamamlanan 1 yıllık ağaç kapsama dahildir.',
+            },
+          ].map((rule) => (
+            <div
+              key={rule.title}
+              className="rounded-2xl border p-4 space-y-1"
+              style={{
+                backgroundColor: 'var(--bg-canvas)',
+                borderColor: 'var(--border-hairline)',
+              }}
+            >
+              <p className="font-semibold text-xs" style={{ color: 'var(--accent)' }}>
+                {rule.title}
+              </p>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                {rule.body}
+              </p>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* Developer Inbox (Visible to Admin) OR Sent Messages (Visible to Signed-In Senders) */}
@@ -515,49 +639,6 @@ export const AboutView: React.FC<AboutViewProps> = ({
           )}
         </section>
       )}
-
-      {/* Live Web Data Architecture Cards */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <div
-          className="rounded-2xl border p-6 space-y-3"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-hairline)',
-          }}
-        >
-          <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-            <h3 className="font-display text-lg font-bold">Otomatik Canlı Web Kaynakları</h3>
-          </div>
-          <ul className="space-y-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            <li>Kitap kapakları ve eser arşivi · OpenLibrary & Vikipedi</li>
-            <li>Güncel film afişleri ve otomatik eksik fotoğraf eşitleme · Apple & Vikipedi</li>
-            <li>Dizi kapakları, puanlar ve bölüm süreleri · TVMaze API</li>
-            <li>Dünya mutfaklarından görsel tarifler · TheMealDB API</li>
-            <li>Satranç ve Sudoku kartlarında etkileşimli mini oyun doğrulaması</li>
-          </ul>
-        </div>
-
-        <div
-          className="rounded-2xl border p-6 space-y-3"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-hairline)',
-          }}
-        >
-          <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-            <h3 className="font-display text-lg font-bold">Öne Çıkan Deneyim</h3>
-          </div>
-          <ul className="space-y-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            <li>5 harfli günlük Türkçe Wordle, otomatik seri, Arkadaş & Global sıralama</li>
-            <li>Steam tarzı koleksiyonluk 16 başarım rozeti ve seviye sistemi</li>
-            <li>3 boyutlu çevrilebilir kartlar ve yerleşik aktivite sayaçları</li>
-            <li>Açılışta daima Orijinal Krem; ayarlarda Gece Moru & Siber Mavi</li>
-            <li>Google hesabı ile bulutta kalıcı profil ve mesaj teslimi</li>
-          </ul>
-        </div>
-      </section>
 
       {/* Interactive Coffee Support & Contact Modal */}
       {coffeeModalOpen && (

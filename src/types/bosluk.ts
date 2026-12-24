@@ -1,13 +1,12 @@
 export type ThemeName =
   | 'Orijinal Krem'
-  | 'Cyberpunk'
-  | 'Anime Sakura'
-  | 'Savaş & Çelik'
   | 'Cozy Lo-Fi'
-  | 'Aşk & Romantik'
-  | 'Gece Moru'
-  | 'Siber Mavi'
-  | 'Yılbaşı';
+  | 'Yılbaşı'
+  | 'Anime Sakura'
+  | 'Eski Sahaf'
+  | "90'lar Kaset"
+  | 'Ege Akşamı'
+  | 'Sisli Orman';
 
 export type CategoryName =
   | 'Kitap'
@@ -145,6 +144,12 @@ export type BadgeMetric =
   | 'distinct_categories'
   | 'streak'
   | 'level'
+  | 'grove_watered'
+  | 'grove_streak'
+  | 'grove_bonus'
+  | 'grove_days'
+  | 'grove_tema'
+  | 'weekly_rhythm'
   | CategoryName;
 
 export interface BadgeDefinition {
@@ -438,38 +443,11 @@ export const DEFAULT_SITE_CONFIG: SiteConfigData = {
 export const THEME_OPTIONS: ThemeMeta[] = [
   {
     name: 'Orijinal Krem',
-    subtitle: 'Kağıt dokusunda sıcak ve aydınlık editoryal okuma (Açılış varsayılanı)',
+    subtitle: 'Aydınlık kağıt dokusunda sıcak ve göz yormayan editoryal okuma',
     isDark: false,
     swatches: ['#FAF7F2', '#FFFFFF', '#6D4C41', '#8D6E63'],
-    vibeLabel: 'Varsayılan · Sıcak',
+    vibeLabel: 'Aydınlık · Kağıt',
     chatPreviewGradient: 'linear-gradient(135deg, #6d4c41 0%, #8d6e63 100%)',
-  },
-  {
-    name: 'Cyberpunk',
-    subtitle: 'Yağmurlu neon şehir ışıkları, camgöbeği & macenta parıltısı',
-    isDark: true,
-    swatches: ['#090614', '#160d2b', '#00f0ff', '#ff2a85'],
-    backdropImage: '/src/assets/images/theme_bg_cyberpunk_1797926271801.jpg',
-    vibeLabel: 'Neon · Fütüristik',
-    chatPreviewGradient: 'linear-gradient(135deg, #ff2a85 0%, #00f0ff 100%)',
-  },
-  {
-    name: 'Anime Sakura',
-    subtitle: 'Kiraz çiçeği yaprakları, yumuşak gün batımı ve pastel gökyüzü',
-    isDark: false,
-    swatches: ['#FFF3F7', '#FFFFFF', '#DB2777', '#F472B6'],
-    backdropImage: '/src/assets/images/theme_bg_anime_sakura_1797926271929.jpg',
-    vibeLabel: 'Anime · Pastel',
-    chatPreviewGradient: 'linear-gradient(135deg, #ec4899 0%, #f9a8d4 100%)',
-  },
-  {
-    name: 'Savaş & Çelik',
-    subtitle: 'Ciddi taktiksel komuta havası, mat çelik ve sıcak kor vurgusu',
-    isDark: true,
-    swatches: ['#10120f', '#1c1f19', '#d97706', '#b91c1c'],
-    backdropImage: '/src/assets/images/theme_bg_savas_celik_1797926272223.jpg',
-    vibeLabel: 'Taktiksel · Ciddi',
-    chatPreviewGradient: 'linear-gradient(135deg, #991b1b 0%, #d97706 100%)',
   },
   {
     name: 'Cozy Lo-Fi',
@@ -481,38 +459,54 @@ export const THEME_OPTIONS: ThemeMeta[] = [
     chatPreviewGradient: 'linear-gradient(135deg, #84a98c 0%, #d4a373 100%)',
   },
   {
-    name: 'Aşk & Romantik',
-    subtitle: 'Kadife bordo derinliği, şampanya ışıkları ve gül yaprakları',
-    isDark: true,
-    swatches: ['#1a0b12', '#28111c', '#fb7185', '#f5c28b'],
-    backdropImage: '/src/assets/images/theme_bg_ask_romantik_1797926273846.jpg',
-    vibeLabel: 'Romantik · Kadife',
-    chatPreviewGradient: 'linear-gradient(135deg, #be123c 0%, #fb7185 100%)',
-  },
-  {
-    name: 'Gece Moru',
-    subtitle: 'Loş ortamlar için derin gece ve lavanta vurgusu',
-    isDark: true,
-    swatches: ['#13141F', '#1C1E2E', '#C084FC', '#E879F9'],
-    vibeLabel: 'Gece · Dingin',
-    chatPreviewGradient: 'linear-gradient(135deg, #9333ea 0%, #e879f9 100%)',
-  },
-  {
-    name: 'Siber Mavi',
-    subtitle: 'Yüksek kontrastlı gece arduvazı ve buz mavisi',
-    isDark: true,
-    swatches: ['#0B1120', '#141E33', '#38BDF8', '#818CF8'],
-    vibeLabel: 'Temiz · Koyu',
-    chatPreviewGradient: 'linear-gradient(135deg, #0284c7 0%, #818cf8 100%)',
-  },
-  {
     name: 'Yılbaşı',
-    subtitle: 'Çam yeşili gece, sıcak şampanya ışıkları, yumuşak kar ve yeni yıl ruhu',
+    subtitle: 'Mevsimlik çam yeşili gece, sıcak şampanya ışıkları ve yumuşak kar',
     isDark: true,
     swatches: ['#0a1814', '#132922', '#f5c451', '#dc2626'],
     backdropImage: '/src/assets/images/theme_bg_yilbasi.jpg',
     vibeLabel: 'Kış · 2027 Özel',
     chatPreviewGradient: 'linear-gradient(135deg, #991b1b 0%, #166534 55%, #d97706 100%)',
+  },
+  {
+    name: 'Anime Sakura',
+    subtitle: 'Kiraz çiçeği yaprakları, yumuşak pastel gün batımı ve dingin gökyüzü',
+    isDark: false,
+    swatches: ['#FFF3F7', '#FFFFFF', '#DB2777', '#F472B6'],
+    backdropImage: '/src/assets/images/theme_bg_anime_sakura_1797926271929.jpg',
+    vibeLabel: 'Anime · Pastel',
+    chatPreviewGradient: 'linear-gradient(135deg, #ec4899 0%, #f9a8d4 100%)',
+  },
+  {
+    name: 'Eski Sahaf',
+    subtitle: 'Koyu meşe ahşap, sararmış kitap sayfaları, pirinç lamba altını ve bordo ciltler',
+    isDark: true,
+    swatches: ['#1B120E', '#2D1E18', '#D4A259', '#8C3340'],
+    vibeLabel: 'Sıcak · Kütüphane',
+    chatPreviewGradient: 'linear-gradient(135deg, #6e2430 0%, #c99245 100%)',
+  },
+  {
+    name: "90'lar Kaset",
+    subtitle: 'Eskimiş vinil ve kaset gövdesi, krem etiket tonları ve soluk turuncu-kehribar',
+    isDark: true,
+    swatches: ['#1D1917', '#2E2623', '#DF8448', '#E8D8BE'],
+    vibeLabel: 'Analog · Nostalji',
+    chatPreviewGradient: 'linear-gradient(135deg, #b85d2d 0%, #df8448 64%, #c79a55 100%)',
+  },
+  {
+    name: 'Ege Akşamı',
+    subtitle: 'Soluk zeytin yeşili, sıcak taş duvarlar ve gün batımı kiremit-terrakotta vurgular',
+    isDark: false,
+    swatches: ['#ECE6D9', '#F9F5EC', '#B85639', '#5F7350'],
+    vibeLabel: 'Dingin · Sıcak',
+    chatPreviewGradient: 'linear-gradient(135deg, #5f7350 0%, #b85639 100%)',
+  },
+  {
+    name: 'Sisli Orman',
+    subtitle: 'Derin yosun-çam yeşili, loş sis grisi kartlar ve hafif kamp ateşi kehribarı',
+    isDark: true,
+    swatches: ['#121C18', '#202B27', '#D99952', '#70907D'],
+    vibeLabel: 'Lo-Fi · Doğa',
+    chatPreviewGradient: 'linear-gradient(135deg, #2d4c3e 0%, #52735f 52%, #c98642 100%)',
   },
 ];
 
@@ -728,6 +722,86 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
     target: 25,
     metric: 'total',
   },
+  {
+    id: 'ilk_damla',
+    name: 'İlk Damla',
+    description: 'Boşluk Korusu’nda ilk tohumunu ektin ve can suyunu verdin.',
+    conditionText: 'Koruluk sekmesinde bir tohum ek ve ağacını ilk kez sula.',
+    tip: 'Sol menüdeki "Koruluk" sekmesinden 3 soruluk testi çözüp sana uygun tohumu bulabilirsin.',
+    tier: 'Başlangıç',
+    target: 1,
+    metric: 'grove_watered',
+  },
+  {
+    id: 'kok_saldi',
+    name: 'Kök Saldı',
+    description: 'Bir hafta boyunca ağacına her gün özenle baktın.',
+    conditionText: 'Korulukta 7 günlük kesintisiz sulama serisine ulaş.',
+    tip: 'Ana sayfadaki Canlı Fidan kartından günde 1 kez tek tıkla sulayabilirsin.',
+    tier: 'Keşif',
+    target: 7,
+    metric: 'grove_streak',
+  },
+  {
+    id: 'kendi_ritminde',
+    name: 'Kendi Ritiminde',
+    description: 'Ağacının en sevdiği alışkanlıkları düzenli olarak besliyorsun.',
+    conditionText: 'Ağacının 2× XP kazandıran ana büyüme görevinden 10 kez tamamla.',
+    tip: 'Koruluk sayfasında ağacının hangi aktivitelerde 2× XP kazandığını görebilirsin.',
+    tier: 'Keşif',
+    target: 10,
+    metric: 'grove_bonus',
+  },
+  {
+    id: 'dort_mevsim_90',
+    name: 'Dört Mevsim I',
+    description: 'İlk mevsimini tamamladın; ağacın artık korulukta kök saldı.',
+    conditionText: 'Ağacınla 90 günlük büyüme eşiğine ulaş.',
+    tip: 'Ağacın hiç ölmez; 3+ gün ara versen bile suladığında kaldığı yerden devam eder.',
+    tier: 'Kategori',
+    target: 90,
+    metric: 'grove_days',
+  },
+  {
+    id: 'dort_mevsim_180',
+    name: 'Dört Mevsim II',
+    description: 'Yarım yıllık emekle dalların göğe doğru uzadı.',
+    conditionText: 'Ağacınla 180 günlük büyüme eşiğine ulaş.',
+    tip: 'Günlük aktivitelerin ve sulamalarınla büyümeyi %100’e doğru taşı.',
+    tier: 'Keşif',
+    target: 180,
+    metric: 'grove_days',
+  },
+  {
+    id: 'dort_mevsim_270',
+    name: 'Dört Mevsim III',
+    description: 'Üç mevsimi geride bıraktın; büyük finale yalnızca bir adım kaldı.',
+    conditionText: 'Ağacınla 270 günlük büyüme eşiğine ulaş.',
+    tip: 'Son düzlükte 2× bonus aktivitelerle ağacını Ulu Ağaç seviyesine çıkar.',
+    tier: 'Ustalık',
+    target: 270,
+    metric: 'grove_days',
+  },
+  {
+    id: 'topragin_dostu',
+    name: 'Toprağın Dostu',
+    description: '365 gün ve %100 büyümeyle gerçek bir fidan bağışına hak kazandın.',
+    conditionText: 'Ağacını 365 gün boyunca büyüt ve %100 (3650 XP) seviyesine ulaştır.',
+    tip: 'Koşullar tamamlanınca Koruluk sayfasından TEMA Vakfı fidan talebini oluşturabilirsin.',
+    tier: 'Ustalık',
+    target: 1,
+    metric: 'grove_tema',
+  },
+  {
+    id: 'haftanin_ritmi',
+    name: 'Haftanın Ritmi',
+    description: 'Bir haftadaki 3 küçük mini hedefin tamamını kendi sakin temponda bitirdin.',
+    conditionText: 'Haftalık Mini Meydan Okuma’daki 3 hedefin hepsini tamamla.',
+    tip: 'Oyunlar > Haftalık Hedefler sekmesinden ilerlemeni takip edebilirsin.',
+    tier: 'Keşif',
+    target: 1,
+    metric: 'weekly_rhythm',
+  },
 ];
 
 export function sanitizeId(raw: string): string {
@@ -738,7 +812,9 @@ export function sanitizeId(raw: string): string {
 export function getBadgeProgress(
   badge: BadgeDefinition,
   profile: UserProfileData,
-  savedCards?: Record<string, SavedCardRecord>
+  savedCards?: Record<string, SavedCardRecord>,
+  groveTree?: GroveTreeData | null,
+  weeklyBonusCount = 0
 ): { current: number; target: number; unlocked: boolean } {
   let current = 0;
 
@@ -762,6 +838,27 @@ export function getBadgeProgress(
       break;
     case 'level':
       current = profile.level || 1;
+      break;
+    case 'grove_watered':
+      current = groveTree && groveTree.lastWateredDate ? 1 : 0;
+      break;
+    case 'grove_streak':
+      current = groveTree ? groveTree.streakDays : 0;
+      break;
+    case 'grove_bonus':
+      current = groveTree ? groveTree.bonusTaskCount : 0;
+      break;
+    case 'grove_days':
+      current =
+        groveTree && groveTree.plantedAtMs > 0
+          ? Math.max(1, Math.floor((Date.now() - groveTree.plantedAtMs) / 86_400_000) + 1)
+          : 0;
+      break;
+    case 'grove_tema':
+      current = groveTree && groveTree.temaEligible ? 1 : 0;
+      break;
+    case 'weekly_rhythm':
+      current = weeklyBonusCount;
       break;
     default:
       current = profile.categoryCounts[badge.metric] || 0;
@@ -853,4 +950,250 @@ export interface ChatBanRecord {
   updatedAtMs: number;
 }
 
+// ==========================================
+// Site-Wide Audio-Only MP3 Lo-Fi Radio (/settings/radio)
+// ==========================================
+export const RADIO_LIMITS = {
+  TITLE_MAX: 100,
+  URL_MAX: 1000,
+  STORAGE_PATH_MAX: 240,
+  MAX_TRACKS: 50,
+  MAX_FILE_BYTES: 20 * 1024 * 1024, // 20 MB
+} as const;
 
+export interface RadioSettingsData {
+  settingId: 'radio';
+  enabled: boolean;
+  activeTrackId: string;
+  updatedByUid: string;
+  updatedByName: string;
+  updatedAtMs: number;
+}
+
+export interface RadioTrackRecord {
+  trackId: string;
+  title: string;
+  audioUrl: string;
+  storagePath: string;
+  order: number;
+  createdByUid: string;
+  updatedByUid: string;
+  updatedByName: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export const DEFAULT_RADIO_SETTINGS: RadioSettingsData = {
+  settingId: 'radio',
+  enabled: false,
+  activeTrackId: '',
+  updatedByUid: '',
+  updatedByName: '',
+  updatedAtMs: 0,
+};
+
+// ==========================================
+// Boşluk Korusu (1-Year Personal Tree System)
+// ==========================================
+export type GroveSpeciesId = 'zeytin' | 'mese' | 'cinar' | 'badem' | 'ihlamur';
+export type GroveStage = 1 | 2 | 3 | 4 | 5;
+export type GroveStatus = 'active' | 'resting';
+export type TemaClaimStatus = 'none' | 'pending' | 'donated';
+export type GroveXpSource =
+  | 'water'
+  | 'journal'
+  | 'wordle'
+  | 'calm'
+  | CategoryName;
+
+export const GROVE_LIMITS = {
+  NICKNAME_MAX: 32,
+  LOGS_MAX: 20,
+  LOG_MESSAGE_MAX: 160,
+  CLAIM_NOTE_MAX: 240,
+} as const;
+
+export interface GroveLogEntry {
+  date: string;
+  source: string;
+  xp: number;
+  message: string;
+}
+
+export interface GroveTreeData {
+  speciesId: GroveSpeciesId;
+  nickname: string;
+  plantedAtMs: number;
+  totalXp: number;
+  stage: GroveStage;
+  lastWateredDate: string;
+  streakDays: number;
+  bonusTaskCount: number;
+  status: GroveStatus;
+  temaEligible: boolean;
+  temaClaimStatus: TemaClaimStatus;
+  temaClaimNote?: string;
+  logs: GroveLogEntry[];
+  updatedAtMs: number;
+}
+
+export interface GrovePublicRecord {
+  uid: string;
+  ownerName: string;
+  speciesId: GroveSpeciesId;
+  nickname: string;
+  stage: GroveStage;
+  totalXp: number;
+  progressPercent: number;
+  streakDays: number;
+  status: GroveStatus;
+  temaClaimStatus: TemaClaimStatus;
+  temaClaimNote?: string;
+  plantedAtMs: number;
+  updatedAtMs: number;
+}
+
+// ==========================================
+// Mini Oyunlar & Günlük Ritüeller
+// ==========================================
+export type FocusModeType = 'tea' | 'coffee' | 'custom';
+
+export interface FocusSessionRecord {
+  sessionId: string;
+  dateKey: string;
+  mode: FocusModeType;
+  durationMinutes: number;
+  xpEarned: number;
+  createdAtMs: number;
+}
+
+export type DailyGuessCategory =
+  | 'Müzik'
+  | 'Edebiyat'
+  | 'Sinema & Dizi'
+  | 'Film'
+  | 'Kitap'
+  | 'Dizi';
+
+export interface DailyGuessQuestionRecord {
+  questionId: string;
+  category: DailyGuessCategory;
+  title: string;
+  clues: [string, string, string];
+  aliases: string[];
+  dateKey: string; // Optional fixed YYYY-MM-DD override, or '' for pool rotation
+  updatedByUid?: string;
+  updatedAtMs?: number;
+}
+
+export interface DailyGuessResultRecord {
+  dateKey: string;
+  questionId: string;
+  won: boolean;
+  cluesUsed: 1 | 2 | 3;
+  guessedText: string;
+  xpEarned: number;
+  createdAtMs: number;
+}
+
+export interface GratitudeJarNoteRecord {
+  noteId: string;
+  text: string;
+  dateKey: string;
+  createdAtMs: number;
+}
+
+export interface WeeklyChallengeRecord {
+  weekKey: string; // YYYY-Www
+  cardsDone: number;
+  jarDays: number;
+  focusDone: number;
+  bonusClaimed: boolean;
+  updatedAtMs: number;
+}
+
+export type CampfireReactionType = 'tea' | 'leaf' | 'fire';
+
+export interface CampfireQuestionRecord {
+  dateKey: string;
+  question: string;
+  updatedByUid?: string;
+  updatedAtMs?: number;
+}
+
+export interface CampfireAnswerRecord {
+  uid: string;
+  authorName: string;
+  dateKey: string;
+  text: string;
+  reactions: Record<CampfireReactionType, number>;
+  createdAtMs: number;
+}
+
+export const RITUAL_LIMITS = {
+  JAR_NOTE_MAX: 240,
+  CAMPFIRE_ANSWER_MAX: 240,
+  CAMPFIRE_QUESTION_MAX: 220,
+  GUESS_TEXT_MAX: 120,
+  BONUS_XP_MAX: 60,
+} as const;
+
+// ==========================================
+// Nostaljik Forum (/forumTopics & /replies)
+// ==========================================
+export type ForumCategory =
+  | 'Serbest Sohbet'
+  | 'Kitap, Film & Dizi'
+  | 'Müzik & Keşif'
+  | 'Oyun & Hobiler';
+
+export const FORUM_CATEGORIES: ForumCategory[] = [
+  'Serbest Sohbet',
+  'Kitap, Film & Dizi',
+  'Müzik & Keşif',
+  'Oyun & Hobiler',
+];
+
+export const FORUM_LIMITS = {
+  TITLE_MIN: 3,
+  TITLE_MAX: 120,
+  BODY_MIN: 5,
+  BODY_MAX: 3000,
+  REPLY_MIN: 2,
+  REPLY_MAX: 2000,
+  AUTHOR_NAME_MAX: 40,
+  TREE_LABEL_MAX: 60,
+  THANKED_BY_MAX: 500,
+  DAILY_XP_REWARD: 10,
+} as const;
+
+export interface ForumTopicRecord {
+  topicId: string;
+  title: string;
+  category: ForumCategory;
+  body: string;
+  authorId: string;
+  authorName: string;
+  authorLevel: number;
+  authorTreeLabel: string;
+  isPinned: boolean;
+  isLocked: boolean;
+  replyCount: number;
+  thanksCount: number;
+  thankedBy: string[];
+  lastReplyAtMs: number;
+  lastReplyBy: string;
+  createdAtMs: number;
+}
+
+export interface ForumReplyRecord {
+  replyId: string;
+  body: string;
+  authorId: string;
+  authorName: string;
+  authorLevel: number;
+  authorTreeLabel: string;
+  thanksCount: number;
+  thankedBy: string[];
+  createdAtMs: number;
+}

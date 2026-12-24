@@ -1,0 +1,338 @@
+[
+  {
+    "questionId": "dg_mus_gul_pembe",
+    "category": "Müzik",
+    "title": "Gülpembe",
+    "clues": [
+      "\"Sen gülünce güller açar...\" diye başlayan, Anadolu rock tarihinin en dokunaklı klasiklerinden biri.",
+      "Vedayı, sonbahar yapraklarını ve solan bir gülün ardından duyulan derin özlemi anlatır.",
+      "Barış Manço’nun unutulmaz 1981 tarihli başyapıt şarkısıdır."
+    ],
+    "aliases": ["gulpembe", "baris manco gulpembe", "barış manço", "baris manco"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_mus_gulumse",
+    "category": "Müzik",
+    "title": "Gülümse",
+    "clues": [
+      "\"Belki şehre bir film gelir, bir güzel orman olur yazılarda...\" dizeleriyle hafızalara kazındı.",
+      "90’ların başında yayımlanan albüme adını vermiş, umut ve teselli veren ölümsüz bir pop baladıdır.",
+      "Sezen Aksu’nun kedili kapağıyla efsaneleşen \"Gülümse\" şarkısı."
+    ],
+    "aliases": ["gulumse", "sezen aksu gulumse", "sezen aksu"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_mus_ele_gune_karsi",
+    "category": "Müzik",
+    "title": "Ele Güne Karşı",
+    "clues": [
+      "\"Ele güne karşı yapayalnız, böyle de olmaz ki...\" nakaratını bilmeyen neredeyse yoktur.",
+      "1984’te yayımlandığı günden bu yana her kuşaktan insanın hep bir ağızdan söylediği parça.",
+      "MFÖ (Mazhar-Fuat-Özkan) grubunun en ikonik şarkılarından biridir."
+    ],
+    "aliases": ["ele gune karsi", "ele güne karşı yapayalnız", "mfo", "mfö"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_mus_paramparca",
+    "category": "Müzik",
+    "title": "Paramparça",
+    "clues": [
+      "\"Saatlerce uyurum, kimseye zararım yok...\" sözleriyle başlayan hüzünlü ama coşkulu rock parçası.",
+      "Bir doğum günü sabahında geçen, kırgınlık ve şehir yalnızlığıyla örülü unutulmaz bir eser.",
+      "Teoman’ın 2000 tarihli albümünün en sevilen hit şarkısı."
+    ],
+    "aliases": ["paramparca", "teoman paramparca", "teoman"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_mus_senden_daha_guzel",
+    "category": "Müzik",
+    "title": "Senden Daha Güzel",
+    "clues": [
+      "\"Kimseyi görmedim ben...\" diye yükselip konserlerde binlerce kişiyle söylenen efsane nakarat.",
+      "Sade ama akılda kalıcı gitar rifleriyle Türk rock tarihinin en bilinen aşk şarkılarından biridir.",
+      "Duman grubunun Kaan Tangöze vokaliyle özdeşleşen klasiği."
+    ],
+    "aliases": ["senden daha guzel", "duman senden daha guzel", "duman"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_mus_bir_derdim_var",
+    "category": "Müzik",
+    "title": "Bir Derdim Var",
+    "clues": [
+      "\"Bir derdim var artık tutamam içimde...\" sözleriyle açılan, gençliğin sesi olmuş rock şarkısı.",
+      "2004 tarihli \"Dünya Yalan Söylüyor\" albümünün unutulmaz çıkış parçalarındandır.",
+      "Mor ve Ötesi’nin Harun Tekin vokaliyle efsaneleşen eseri."
+    ],
+    "aliases": ["bir derdim var", "mor ve otesi", "mor ve ötesi"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_mus_antidepresan",
+    "category": "Müzik",
+    "title": "Antidepresan",
+    "clues": [
+      "\"Gülüşün bana ilaç gibi gelir...\" havasında, son yılların en çok dinlenen Türkçe pop düetlerinden.",
+      "Ritmik altyapısı ve sade akılda kalıcı nakaratıyla tüm listelerde zirveye yerleşti.",
+      "Mabel Matiz ve Mert Demir iş birliğiyle viral olan şarkı."
+    ],
+    "aliases": ["mabel matiz antidepresan", "mert demir antidepresan", "mabel matiz", "mert demir"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_mus_vursalar_olmem",
+    "category": "Müzik",
+    "title": "Vursalar Ölmem",
+    "clues": [
+      "\"Vursalar ölmem, ah bir bilsen...\" dizesiyle güçlü bir isyan ve tutku anlatan duygusal parça.",
+      "Yalın gitar eşliği ve etkileyici vokal yorumuyla akustik performanslarda milyonlarca kez dinlendi.",
+      "Melek Mosso’nun yorumuyla yeniden zirveye taşınan şarkı."
+    ],
+    "aliases": ["vursalar olmem", "melek mosso", "melek mosso vursalar olmem"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_mus_sar_beni",
+    "category": "Müzik",
+    "title": "Sar Bu Şehri",
+    "clues": [
+      "\"Sar bu şehri...\" diye başlayan, gece yürüyüşlerinin vazgeçilmez indie parçalarından biri.",
+      "Sakin temposu, akustik tınıları ve içten sözleriyle yeni nesil Türkçe müziğin simgesidir.",
+      "Can Ozan’ın en çok dinlenen hüzünlü şarkısıdır."
+    ],
+    "aliases": ["sar bu sehri", "sar bu sehri can ozan", "can ozan"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_mus_yalan",
+    "category": "Müzik",
+    "title": "Yalan",
+    "clues": [
+      "\"Hepsi yalan...\" nakaratı ve yumuşak akustik gitar akışıyla indie-pop severlerin favorisidir.",
+      "Umutsuzlukla kabullenme arasındaki o tatlı-hüzünlü gece hissini anlatır.",
+      "Dolu Kadehi Ters Tut grubunun en bilinen şarkılarından biri."
+    ],
+    "aliases": ["dktt", "dolu kadehi ters tut", "dolu kadehi ters tut yalan"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_mus_simarik",
+    "category": "Müzik",
+    "title": "Şımarık",
+    "clues": [
+      "\"Oynama şımarık...\" ve sonrasındaki ünlü öpücük sesiyle dünyaya yayılan Türkçe pop efsanesi.",
+      "1997’de yayımlanıp Avrupa’dan Latin Amerika’ya listelere girmeyi başardı.",
+      "Megastar Tarkan’ın imzasını taşıyan unutulmaz hit şarkı."
+    ],
+    "aliases": ["simarik", "tarkan simarik", "tarkan"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_mus_everyway",
+    "category": "Müzik",
+    "title": "Everyway That I Can",
+    "clues": [
+      "Türkiye’ye tarihindeki ilk ve tek Eurovision birinciliğini getiren enerjik şarkı.",
+      "2003 yılında Riga sahnesinde etnik ezgileri modern pop ritimleriyle birleştirdi.",
+      "Sertab Erener’in dünyaca ünlü Eurovision zaferi."
+    ],
+    "aliases": ["sertab erener", "sertab erener eurovision", "everyway that i can"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_lit_kurk_mantolu",
+    "category": "Edebiyat",
+    "title": "Kürk Mantolu Madonna",
+    "clues": [
+      "1943 yılında yayımlanan bu romanın ana karakteri sessiz ve içine kapanık bir banka memurudur.",
+      "Hikâyenin kalbi, 1920’lerin Berlin’inde bir sanat galerisindeki tabloyla başlar.",
+      "Raif Efendi ile Maria Puder’in yarım kalan aşkını anlatan Sabahattin Ali klasiğidir."
+    ],
+    "aliases": ["kurk mantolu madonna", "raif efendi", "sabahattin ali"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_lit_saatleri_ayarlama",
+    "category": "Edebiyat",
+    "title": "Saatleri Ayarlama Enstitüsü",
+    "clues": [
+      "Doğu ile Batı arasında sıkışan modernleşme çabasını ince bir ironi ve mizahla anlatır.",
+      "Başkahramanı Hayri İrdal’ın çocukluğunda bozuk bir saat tamircisinin yanında başlayan serüveni vardır.",
+      "Halit Ayarcı ile kurulan absürt enstitü ve Ahmet Hamdi Tanpınar imzası."
+    ],
+    "aliases": ["saatleri ayarlama", "hayri irdal", "ahmet hamdi tanpinar"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_lit_calikusu",
+    "category": "Edebiyat",
+    "title": "Çalıkuşu",
+    "clues": [
+      "Yaramaz ve neşeli bir yatılı okul öğrencisinin Anadolu’da idealist bir öğretmene dönüşümü.",
+      "Feride’nin nişanlısı Kamran’dan kırgın ayrılışını ve günlüğüne döktüğü satırları okuruz.",
+      "Reşat Nuri Güntekin’in ölümsüz aşk ve öğretmenlik romanı."
+    ],
+    "aliases": ["calikusu", "feride", "resat nuri guntekin"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_lit_ince_memed",
+    "category": "Edebiyat",
+    "title": "İnce Memed",
+    "clues": [
+      "Çukurova’nın dikenli tarlalarında Abdi Ağa’nın zulmüne karşı dağa çıkan genç bir eşkıya.",
+      "Türk edebiyatından dünyaya açılan, pek çok dile çevrilen dört ciltlik destansı roman serisi.",
+      "Yaşar Kemal’in efsanevi başyapıtı."
+    ],
+    "aliases": ["ince memed", "yasar kemal", "yaşar kemal"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_lit_tutunamayanlar",
+    "category": "Edebiyat",
+    "title": "Tutunamayanlar",
+    "clues": [
+      "Türk edebiyatında postmodernizmin en ünlü örneklerinden biri kabul edilir ve oldukça kalındır.",
+      "Arkadaşı Selim Işık’ın ölümünün ardından onun izini süren Turgut Özben’in iç yolculuğunu anlatır.",
+      "Oğuz Atay’ın 1971–1972’de yayımlanan başyapıtı."
+    ],
+    "aliases": ["oguz atay tutunamayanlar", "oguz atay", "oğuz atay"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_lit_kucuk_prens",
+    "category": "Edebiyat",
+    "title": "Küçük Prens",
+    "clues": [
+      "Sahra Çölü’ne zorunlu iniş yapan bir pilotun karşılaştığı sıra dışı küçük yolcuyla sohbetleri.",
+      "\"İnsan ancak yüreğiyle baktığı zaman doğruyu görebilir\" sözü buradan gelir.",
+      "B-612 asteroidindeki bir gül ve evcilleştirilen bir tilki."
+    ],
+    "aliases": ["kucuk prens", "the little prince", "le petit prince"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_lit_simyaci",
+    "category": "Edebiyat",
+    "title": "Simyacı",
+    "clues": [
+      "Endülüslü genç bir çoban gördüğü tekrar eden rüyanın peşinden çöle doğru yola çıkar.",
+      "\"Bir şeyi gerçekten istersen bütün evren onu gerçekleştirmek için iş birliği yapar.\"",
+      "Santiago’nun Mısır Piramitleri’ne uzanan kişisel menkıbe yolculuğu."
+    ],
+    "aliases": ["simyaci", "the alchemist", "paulo coelho"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_cin_hababam",
+    "category": "Sinema & Dizi",
+    "title": "Hababam Sınıfı",
+    "clues": [
+      "Özel Çamlıca Lisesi’nde derslerden kaytarıp sürekli şakalar yapan haylaz bir sınıf.",
+      "Mahmut Hoca, Hafize Ana’nın zili, Güdük Necmi ve İnek Şaban Türk sinemasının simgesidir.",
+      "Rıfat Ilgaz’ın eserinden Ertem Eğilmez’in uyarladığı efsanevi film serisi."
+    ],
+    "aliases": ["hababam sinifi", "hababam", "inek saban"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_cin_ezel",
+    "category": "Sinema & Dizi",
+    "title": "Ezel",
+    "clues": [
+      "En güvendiği arkadaşları tarafından ihanete uğrayan Ömer, bambaşka bir yüzle geri döner.",
+      "\"Asıl hikâye, ihanetten sonra başlar\" tadında intikam, kumar masaları ve unutulmaz replikler.",
+      "Ramiz Dayı, Eyşan ve Kenan İmirzalıoğlu’nun başrolde olduğu kült Türk dizisi."
+    ],
+    "aliases": ["ramiz dayi", "eysan", "ezel dizisi"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_cin_leyla_mecnun",
+    "category": "Sinema & Dizi",
+    "title": "Leyla ile Mecnun",
+    "clues": [
+      "İstanbul’un Kireçburnu sahilinde çay içilen, absürt mizahla hüznün yan yana durduğu bir dizi.",
+      "Aksakallı Dede, bakkal Erdal ve sürekli farklı işlere giren mahalleli hikâyeyi sırtlar.",
+      "\"Ben bu oyunu bozarım\" ve İsmail Abi’nin el salladığı gemi."
+    ],
+    "aliases": ["leyla ve mecnun", "ismail abi", "erdal bakkal"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_cin_gora",
+    "category": "Sinema & Dizi",
+    "title": "G.O.R.A.",
+    "clues": [
+      "Uzak bir gezegene kaçırılan halı satıcısı Arif’in kurtuluş ve aşk macerası.",
+      "\"Komutan Logar, bir cisim yaklaşıyor efendim!\" ve \"Dünyalı\" esprileri dile pelesenk oldu.",
+      "Cem Yılmaz’ın 2004 yapımı efsane bilimkurgu komedisi."
+    ],
+    "aliases": ["gora", "arif", "komutan logar", "cem yilmaz gora"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_cin_tosun_pasa",
+    "category": "Sinema & Dizi",
+    "title": "Tosun Paşa",
+    "clues": [
+      "Tellioğulları ile Seferoğulları ailelerinin Yeşil Vadi uğruna rekabeti.",
+      "Sahte bir paşa kılığına giren Şaban ve \"Hakiki Tosun Paşa benim!\" sahnesi.",
+      "Kemal Sunal ile Şener Şen’in oynadığı Yeşilçam klasiği."
+    ],
+    "aliases": ["tosun pasa", "telliogullari", "seferogullari"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_cin_avrupa_yakasi",
+    "category": "Sinema & Dizi",
+    "title": "Avrupa Yakası",
+    "clues": [
+      "Nişantaşı’nda yaşayan Sütçüoğlu ailesi ile moda dergisi ofisindeki renkli çalışanlar.",
+      "Burhan Altıntop’un unutulmaz dansları ve \"Ben aslında yoğum\" replikleriyle efsanedir.",
+      "Gülse Birsel’in yazıp başrolünü paylaştığı fenomen sitcom."
+    ],
+    "aliases": ["avrupa yakasi", "burhan altintop", "gulse birsel"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_cin_babam_ve_oglum",
+    "category": "Sinema & Dizi",
+    "title": "Babam ve Oğlum",
+    "clues": [
+      "1980’li yılların atmosferinde küçük bir Ege kasabasındaki çiftliğe yapılan hüzünlü dönüş.",
+      "\"Ona bir oda ver baba, gidecek yeri yok\" repliği izleyen herkesi derinden etkiler.",
+      "Çağan Irmak’ın küçük Deniz ve dedesi Hüseyin Efendi’nin hikâyesini anlattığı film."
+    ],
+    "aliases": ["babam ve oglum", "cagan irmak"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_cin_sahsiyet",
+    "category": "Sinema & Dizi",
+    "title": "Şahsiyet",
+    "clues": [
+      "Alzheimer teşhisi konulan emekli bir adliye katibinin gizli bir plan kurması.",
+      "Beyoğlu’nda beyaz kedi kostümü ve \"kırmızı ışıkta bekleyen\" çarpıcı final sahneleri.",
+      "Haluk Bilginer’e Uluslararası Emmy kazandıran Türk gerilim dizisi."
+    ],
+    "aliases": ["sahsiyet", "agah beyoglu", "haluk bilginer sahsiyet"],
+    "dateKey": ""
+  },
+  {
+    "questionId": "dg_cin_kis_uykusu",
+    "category": "Sinema & Dizi",
+    "title": "Kış Uykusu",
+    "clues": [
+      "Kapadokya’nın karlı sessizliğinde küçük bir butik otel işleten eski bir tiyatro oyuncusu.",
+      "Uzun, derin diyaloglarla vicdan, sınıf farkı ve aile ilişkilerini sorgulayan bir başyapıt.",
+      "Nuri Bilge Ceylan’ın 2014’te Altın Palmiye kazandığı filmi."
+    ],
+    "aliases": ["kis uykusu", "winter sleep", "nuri bilge ceylan"],
+    "dateKey": ""
+  }
+]

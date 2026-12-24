@@ -224,7 +224,14 @@ function normalizeDefaultTheme(raw: unknown): ThemeName {
   if (typeof raw === 'string' && THEME_OPTIONS.some((t) => t.name === raw)) {
     return raw as ThemeName;
   }
-  return DEFAULT_SITE_CONFIG.defaultTheme;
+  return 'Cozy Lo-Fi';
+}
+
+function normalizeAnnouncementTypo(raw: string): string {
+  return raw
+    .replace(/\bAsgeri\s+ücret/g, 'Asgari ücret')
+    .replace(/\basgeri\s+ücret/g, 'asgari ücret')
+    .replace(/\bASGERİ\s+ÜCRET/g, 'ASGARİ ÜCRET');
 }
 
 export function subscribeGlobalSiteConfig(
@@ -253,7 +260,9 @@ export function subscribeGlobalSiteConfig(
             ? data.heroSubtitle.trim()
             : DEFAULT_SITE_CONFIG.heroSubtitle,
         announcementText:
-          typeof data.announcementText === 'string' ? data.announcementText.trim() : '',
+          typeof data.announcementText === 'string'
+            ? normalizeAnnouncementTypo(data.announcementText.trim())
+            : '',
         announcementEnabled: Boolean(data.announcementEnabled),
         categoryTaglines: sanitizeCategoryTaglines(data.categoryTaglines),
         footerText:
@@ -301,9 +310,10 @@ export async function saveGlobalSiteConfig(params: {
       0,
       SITE_CONFIG_LIMITS.HERO_SUBTITLE_MAX
     ),
-    announcementText: params.announcementText
-      .trim()
-      .slice(0, SITE_CONFIG_LIMITS.ANNOUNCEMENT_MAX),
+    announcementText: normalizeAnnouncementTypo(params.announcementText.trim()).slice(
+      0,
+      SITE_CONFIG_LIMITS.ANNOUNCEMENT_MAX
+    ),
     announcementEnabled: Boolean(params.announcementEnabled),
     categoryTaglines: sanitizeCategoryTaglines(params.categoryTaglines),
     footerText: (params.footerText.trim() || DEFAULT_SITE_CONFIG.footerText).slice(

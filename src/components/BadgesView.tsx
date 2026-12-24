@@ -13,6 +13,7 @@ import {
   type BadgeDefinition,
   type BadgeTier,
   type CategoryName,
+  type GroveTreeData,
   type SavedCardRecord,
   type UserProfileData,
 } from '../types/bosluk';
@@ -21,6 +22,8 @@ import { BadgeArtwork, TIER_METAL_STYLES } from './BadgeArtwork';
 interface BadgesViewProps {
   profile: UserProfileData;
   savedCards: Record<string, SavedCardRecord>;
+  groveTree?: GroveTreeData | null;
+  weeklyBonusCount?: number;
   onJumpToCategory: (category: CategoryName) => void;
 }
 
@@ -36,6 +39,8 @@ const TIER_FILTERS: ('Tümü' | BadgeTier)[] = [
 export const BadgesView: React.FC<BadgesViewProps> = ({
   profile,
   savedCards,
+  groveTree = null,
+  weeklyBonusCount = 0,
   onJumpToCategory,
 }) => {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -73,9 +78,9 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
     () =>
       BADGE_DEFINITIONS.map((badge) => ({
         badge,
-        progress: getBadgeProgress(badge, profile, savedCards),
+        progress: getBadgeProgress(badge, profile, savedCards, groveTree, weeklyBonusCount),
       })),
-    [profile, savedCards]
+    [profile, savedCards, groveTree, weeklyBonusCount]
   );
 
   const unlockedTotal = enriched.filter((item) => item.progress.unlocked).length;
@@ -93,7 +98,7 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
   }, [enriched, statusFilter, tierFilter]);
 
   const selectedProgress = selectedBadge
-    ? getBadgeProgress(selectedBadge, profile, savedCards)
+    ? getBadgeProgress(selectedBadge, profile, savedCards, groveTree, weeklyBonusCount)
     : null;
 
   return (
